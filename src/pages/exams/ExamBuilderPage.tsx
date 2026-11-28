@@ -1,13 +1,25 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useForm } from 'react-hook-form';
+import { useForm, type FieldErrors } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Check, Lock, Plus, Save, Search, Sparkles, Trash2, Upload } from 'lucide-react';
+import {
+  AlertCircle,
+  ArrowDown,
+  ArrowUp,
+  Check,
+  Lock,
+  Plus,
+  RefreshCw,
+  Save,
+  Search,
+  Sparkles,
+  Trash2,
+  Upload,
+} from 'lucide-react';
 import { coursesApi } from '@/api/courses.api';
 import { examsApi } from '@/api/exams.api';
 import { questionsApi } from '@/api/questions.api';
-import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 import { queryKeys } from '@/lib/queryClient';
 import { extractApiError } from '@/lib/utils';
@@ -34,11 +46,25 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { ExamSectionCsvModal } from '@/components/exams/ExamSectionCsvModal';
 import { AutoGenerateExamModal } from '@/components/exams/AutoGenerateExamModal';
 
+function toDateTimeLocalValue(iso?: string | null): string {
+  if (!iso) return '';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  const tzOffsetMs = date.getTimezoneOffset() * 60_000;
+  return new Date(date.getTime() - tzOffsetMs).toISOString().slice(0, 16);
+}
+
+function toUtcIsoOrNull(localValue?: string | null): string | null {
+  if (!localValue || !localValue.trim()) return null;
+  const date = new Date(localValue);
+  if (Number.isNaN(date.getTime())) return null;
+  return date.toISOString();
+}
+
 export function ExamBuilderPage() {
   const { examId } = useParams<{ examId: string }>();
   const isEditing = Boolean(examId);
   const navigate = useNavigate();
-  const { user } = useAuth();
   const toast = useToast();
   const queryClient = useQueryClient();
 
@@ -53,6 +79,7 @@ export function ExamBuilderPage() {
   const [pickerCategoryId, setPickerCategoryId] = useState('');
   const [pickerSubjectId, setPickerSubjectId] = useState('');
   const [pickerTopicId, setPickerTopicId] = useState('');
+  const [submitErrorBanner, setSubmitErrorBanner] = useState<string | null>(null);
 
   const [csvModalOpen, setCsvModalOpen] = useState(false);
   const [csvTargetSectionTitle, setCsvTargetSectionTitle] = useState<string>('Section 1');
@@ -148,6 +175,8 @@ export function ExamBuilderPage() {
       title: '',
       description: '',
       durationMinutes: 60,
+      scheduledStartTime: '',
+      scheduledEndTime: '',
       type: ExamType.MCQ,
       totalMarks: 100,
       passingMarks: 40,
@@ -178,8 +207,8 @@ export function ExamBuilderPage() {
       title: ex.title,
       description: ex.description,
       durationMinutes: ex.durationMinutes,
-      scheduledStartTime: ex.scheduledStartTime ? ex.scheduledStartTime.slice(0, 16) : '',
-      scheduledEndTime: ex.scheduledEndTime ? ex.scheduledEndTime.slice(0, 16) : '',
+      scheduledStartTime: toDateTimeLocalValue(ex.scheduledStartTime),
+      scheduledEndTime: toDateTimeLocalValue(ex.scheduledEndTime),
       type: ex.type,
       totalMarks: ex.totalMarks,
       passingMarks: ex.passingMarks,
@@ -197,6 +226,29 @@ export function ExamBuilderPage() {
     });
   }, [examQuery.data, reset]);
 
+  const allQuestions = questionsQuery.data ?? [];
+  const questionMap = useMemo(() => {
+    const map = new Map<string, QuestionDto>();
+    allQuestions.forEach((q) => map.set(q.id, q));
+    (examQuestionsQuery.data?.questions ?? []).forEach((q) => map.set(q.id, q));
+    Object.values(extraQuestionCache).forEach((q) => map.set(q.id, q));
+    return map;
+  }, [allQuestions, examQuestionsQuery.data, extraQuestionCache]);
+
+  const allAssignedQuestionIds = useMemo(
+    () => Array.from(new Set([...selectedQuestionIds, ...sections.flatMap((s) => s.questionIds)])),
+    [selectedQuestionIds, sections],
+  );
+
+  const computedQuestionMarks = useMemo(() => {
+    let sum = 0;
+    allAssignedQuestionIds.forEach((id) => {
+      const q = questionMap.get(id);
+      if (q) sum += Number(q.marks) || 0;
+    });
+    return Math.round(sum);
+  }, [allAssignedQuestionIds, questionMap]);
+
   const saveMutation = useMutation({
     mutationFn: async (vals: CreateExamFormValues) => {
       const allowedStudents = allowedStudentsText
@@ -207,6 +259,15 @@ export function ExamBuilderPage() {
         .split(',')
         .map((s) => s.trim())
         .filter(Boolean);
+
+      const normalizedSections = sections.map((sec, idx) => ({
+        ...sec,
+        id: sec.id || crypto.randomUUID(),
+        title: sec.title.trim() || `Section ${idx + 1}`,
+        description: sec.description ?? '',
+        orderIndex: idx,
+        questionIds: Array.from(new Set(sec.questionIds.filter(Boolean))),
+      }));
 
       const settings = {
         randomizeQuestions: vals.randomizeQuestions,
@@ -224,14 +285,14 @@ export function ExamBuilderPage() {
         sectionalPassMarksEnabled: false,
       };
 
-      const startIso = vals.scheduledStartTime ? new Date(vals.scheduledStartTime).toISOString() : null;
-      const endIso = vals.scheduledEndTime ? new Date(vals.scheduledEndTime).toISOString() : null;
+      const startIso = toUtcIsoOrNull(vals.scheduledStartTime);
+      const endIso = toUtcIsoOrNull(vals.scheduledEndTime);
 
       if (isEditing && examQuery.data) {
         const updated: Exam = {
           ...examQuery.data,
           courseId: vals.courseId,
-          title: vals.title,
+          title: vals.title.trim(),
           description: vals.description,
           durationMinutes: vals.durationMinutes,
           scheduledStartTime: startIso,
@@ -239,7 +300,7 @@ export function ExamBuilderPage() {
           type: vals.type,
           status,
           questionIds: selectedQuestionIds,
-          sections,
+          sections: normalizedSections,
           settings,
           grading,
           instructionsHtml: vals.instructionsHtml || null,
@@ -254,92 +315,105 @@ export function ExamBuilderPage() {
         return examId!;
       }
 
+      // Single atomic request creates the complete exam with sections, status & pricing
       const createdRes = await examsApi.create({
         courseId: vals.courseId,
-        title: vals.title,
+        title: vals.title.trim(),
         description: vals.description,
         durationMinutes: vals.durationMinutes,
         scheduledStartTime: startIso,
         scheduledEndTime: endIso,
         type: vals.type,
-        questionIds: selectedQuestionIds,
-        sections,
-        settings,
-        grading,
-        totalMarks: vals.totalMarks,
-        passingMarks: vals.passingMarks,
-        price: vals.price,
-        discountPrice: vals.discountPrice,
-        allowedStudents,
-        instructionsHtml: vals.instructionsHtml || null,
-      });
-
-      const fullCreated = await examsApi.getById(createdRes.exam.examId);
-      const persisted: Exam = {
-        ...fullCreated,
         status,
-        scheduledEndTime: endIso,
         questionIds: selectedQuestionIds,
-        sections,
+        sections: normalizedSections,
         settings,
         grading,
-        instructionsHtml: vals.instructionsHtml || null,
         totalMarks: vals.totalMarks,
         passingMarks: vals.passingMarks,
         price: vals.price,
         discountPrice: vals.discountPrice,
         allowedStudents,
         blockedStudents,
-        createdBy: fullCreated.createdBy || user?.userId || '',
-      };
-      await examsApi.update(createdRes.exam.examId, persisted);
+        instructionsHtml: vals.instructionsHtml || null,
+      });
+
       return createdRes.exam.examId;
     },
     onSuccess: (savedExamId) => {
+      setSubmitErrorBanner(null);
       toast.success(isEditing ? 'Exam updated' : 'Exam created', `Exam ${savedExamId} saved.`);
       queryClient.invalidateQueries({ queryKey: ['exams'] });
       navigate(`/exams/${savedExamId}`);
     },
-    onError: (err) => toast.error('Failed to save exam', extractApiError(err).message),
+    onError: (err) => {
+      const msg = extractApiError(err, 'Failed to save exam.').message;
+      setSubmitErrorBanner(msg);
+      toast.error('Failed to save exam', msg);
+    },
   });
 
-  const allQuestions = questionsQuery.data ?? [];
-  const questionMap = useMemo(() => {
-    const map = new Map<string, QuestionDto>();
-    allQuestions.forEach((q) => map.set(q.id, q));
-    (examQuestionsQuery.data?.questions ?? []).forEach((q) => map.set(q.id, q));
-    Object.values(extraQuestionCache).forEach((q) => map.set(q.id, q));
-    return map;
-  }, [allQuestions, examQuestionsQuery.data, extraQuestionCache]);
+  const handleValidSubmit = (vals: CreateExamFormValues) => {
+    setSubmitErrorBanner(null);
+    saveMutation.mutate(vals);
+  };
 
-  const allAssignedQuestionIds = useMemo(
-    () => [
-      ...selectedQuestionIds,
-      ...sections.flatMap((s) => s.questionIds),
-    ],
-    [selectedQuestionIds, sections],
-  );
+  const handleInvalidSubmit = (fieldErrors: FieldErrors<CreateExamFormValues>) => {
+    const messages = Object.values(fieldErrors)
+      .map((err) => err?.message)
+      .filter((m): m is string => Boolean(m));
+    const summary = messages[0] ?? 'Please review highlighted fields before saving.';
+    setSubmitErrorBanner(messages.join(' · ') || summary);
+    toast.error('Cannot save exam yet', summary);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const syncTotalMarksFromQuestions = (
+    nextUnsectioned: string[],
+    nextSections: ExamSection[],
+    extraMap: Record<string, QuestionDto> = extraQuestionCache,
+  ) => {
+    const ids = new Set<string>([...nextUnsectioned, ...nextSections.flatMap((s) => s.questionIds)]);
+    let sum = 0;
+    ids.forEach((id) => {
+      const q = extraMap[id] ?? questionMap.get(id);
+      if (q) sum += Number(q.marks) || 0;
+    });
+    if (sum > 0) {
+      const rounded = Math.max(1, Math.round(sum));
+      setValue('totalMarks', rounded, { shouldDirty: true, shouldValidate: true });
+      const curPassing = Number(watch('passingMarks')) || 0;
+      if (curPassing <= 0 || curPassing > rounded) {
+        setValue('passingMarks', Math.max(1, Math.ceil(rounded * 0.4)), {
+          shouldDirty: true,
+          shouldValidate: true,
+        });
+      }
+    }
+  };
 
   const toggleQuestion = (qId: string) => {
     if (pickerSectionId) {
-      setSections((prev) =>
-        prev.map((sec) => {
-          if (sec.id !== pickerSectionId) return sec;
-          const has = sec.questionIds.includes(qId);
-          return {
-            ...sec,
-            questionIds: has
-              ? sec.questionIds.filter((id) => id !== qId)
-              : [...sec.questionIds, qId],
-          };
-        }),
-      );
+      const nextSections = sections.map((sec) => {
+        if (sec.id !== pickerSectionId) return sec;
+        const has = sec.questionIds.includes(qId);
+        return {
+          ...sec,
+          questionIds: has
+            ? sec.questionIds.filter((id) => id !== qId)
+            : [...sec.questionIds, qId],
+        };
+      });
+      setSections(nextSections);
+      syncTotalMarksFromQuestions(selectedQuestionIds, nextSections);
       return;
     }
 
-    setSelectedQuestionIds((prev) =>
-      prev.includes(qId) ? prev.filter((id) => id !== qId) : [...prev, qId],
-    );
+    const nextUnsectioned = selectedQuestionIds.includes(qId)
+      ? selectedQuestionIds.filter((id) => id !== qId)
+      : [...selectedQuestionIds, qId];
+    setSelectedQuestionIds(nextUnsectioned);
+    syncTotalMarksFromQuestions(nextUnsectioned, sections);
   };
 
   const addSection = () => {
@@ -355,25 +429,13 @@ export function ExamBuilderPage() {
     ]);
   };
 
-  const syncTotalMarksFromQuestions = (
-    nextUnsectioned: string[],
-    nextSections: ExamSection[],
-    extraMap: Record<string, QuestionDto>,
-  ) => {
-    const ids = new Set<string>([...nextUnsectioned, ...nextSections.flatMap((s) => s.questionIds)]);
-    let sum = 0;
-    ids.forEach((id) => {
-      const q = extraMap[id] ?? questionMap.get(id);
-      if (q) sum += Number(q.marks) || 0;
-    });
-    if (sum > 0) {
-      const rounded = Math.max(1, Math.round(sum));
-      setValue('totalMarks', rounded, { shouldDirty: true });
-      const curPassing = Number(watch('passingMarks')) || 0;
-      if (curPassing <= 0 || curPassing > rounded) {
-        setValue('passingMarks', Math.max(1, Math.ceil(rounded * 0.4)), { shouldDirty: true });
-      }
-    }
+  const moveSection = (idx: number, direction: -1 | 1) => {
+    const target = idx + direction;
+    if (target < 0 || target >= sections.length) return;
+    const next = [...sections];
+    const [moved] = next.splice(idx, 1);
+    next.splice(target, 0, moved);
+    setSections(next.map((s, i) => ({ ...s, orderIndex: i })));
   };
 
   const mergeImportedSections = (
@@ -434,22 +496,41 @@ export function ExamBuilderPage() {
           ...(isEditing ? [{ label: examId!, to: `/exams/${examId}` }, { label: 'Edit' }] : [{ label: 'New Exam' }]),
         ]}
         title={isEditing ? `Edit Exam (${examId})` : 'Create New Exam'}
-        description="Configure exam timing, question selection, grading rules, and proctoring policies."
+        description="Configure exam details, upload section CSVs, auto-select random Question Bank questions, or set fees and proctoring policies."
         actions={
-          <Button
-            type="submit"
-            form="exam-builder-form"
-            isLoading={saveMutation.isPending}
-            leftIcon={<Save className="h-4 w-4" />}
-          >
-            {isEditing ? 'Save Changes' : 'Save & Publish Config'}
-          </Button>
+          <div className="flex items-center gap-2">
+            <Link to={isEditing ? `/exams/${examId}` : '/exams'}>
+              <Button variant="outline">Cancel</Button>
+            </Link>
+            <Button
+              type="submit"
+              form="exam-builder-form"
+              isLoading={saveMutation.isPending}
+              leftIcon={<Save className="h-4 w-4" />}
+            >
+              {isEditing ? 'Save Changes' : 'Create Exam'}
+            </Button>
+          </div>
         }
       />
 
+      {submitErrorBanner && (
+        <div
+          role="alert"
+          className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200"
+        >
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
+          <div>
+            <p className="font-semibold">Unable to save exam</p>
+            <p className="mt-0.5 text-xs">{submitErrorBanner}</p>
+          </div>
+        </div>
+      )}
+
       <form
         id="exam-builder-form"
-        onSubmit={handleSubmit((vals) => saveMutation.mutate(vals))}
+        noValidate
+        onSubmit={handleSubmit(handleValidSubmit, handleInvalidSubmit)}
         className="grid grid-cols-1 gap-6 lg:grid-cols-3"
       >
         <div className="space-y-6 lg:col-span-2">
@@ -457,7 +538,7 @@ export function ExamBuilderPage() {
             <CardHeader title="General Information" />
             <CardBody className="space-y-4">
               <Input
-                label="Exam Title"
+                label="Exam Title*"
                 placeholder="e.g. Midterm Assessment: Algorithms"
                 error={errors.title?.message}
                 {...register('title')}
@@ -480,13 +561,20 @@ export function ExamBuilderPage() {
                 />
                 <Select
                   label="Exam Type"
+                  value={watch('type')}
+                  onChange={(e) =>
+                    setValue('type', Number(e.target.value) as ExamType, {
+                      shouldValidate: true,
+                      shouldDirty: true,
+                    })
+                  }
+                  error={errors.type?.message}
                   options={[
                     { label: 'MCQ', value: ExamType.MCQ },
                     { label: 'Subjective', value: ExamType.Subjective },
                     { label: 'Mixed', value: ExamType.Mixed },
                     { label: 'Code Evaluation', value: ExamType.CodeEvaluation },
                   ]}
-                  {...register('type', { valueAsNumber: true })}
                 />
                 <Select
                   label="Status"
@@ -510,13 +598,25 @@ export function ExamBuilderPage() {
                   error={errors.durationMinutes?.message}
                   {...register('durationMinutes')}
                 />
-                <Input
-                  label="Total Marks"
-                  type="number"
-                  min={1}
-                  error={errors.totalMarks?.message}
-                  {...register('totalMarks')}
-                />
+                <div>
+                  <Input
+                    label="Total Marks"
+                    type="number"
+                    min={1}
+                    error={errors.totalMarks?.message}
+                    {...register('totalMarks')}
+                  />
+                  {computedQuestionMarks > 0 && computedQuestionMarks !== Number(watch('totalMarks')) && (
+                    <button
+                      type="button"
+                      onClick={() => syncTotalMarksFromQuestions(selectedQuestionIds, sections)}
+                      className="mt-1 inline-flex cursor-pointer items-center gap-1 text-[11px] font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
+                    >
+                      <RefreshCw className="h-3 w-3" />
+                      Sync to {computedQuestionMarks} marks from questions
+                    </button>
+                  )}
+                </div>
                 <Input
                   label="Passing Marks"
                   type="number"
@@ -545,11 +645,13 @@ export function ExamBuilderPage() {
                 <Input
                   label="Scheduled Start (Optional)"
                   type="datetime-local"
+                  error={errors.scheduledStartTime?.message}
                   {...register('scheduledStartTime')}
                 />
                 <Input
                   label="Scheduled End (Optional)"
                   type="datetime-local"
+                  error={errors.scheduledEndTime?.message}
                   {...register('scheduledEndTime')}
                 />
               </div>
@@ -566,7 +668,7 @@ export function ExamBuilderPage() {
           <Card>
             <CardHeader
               title="Exam Questions & Sections"
-              description={`${allAssignedQuestionIds.length} total question(s) across ${sections.length} section(s)`}
+              description={`${allAssignedQuestionIds.length} total question(s) across ${sections.length} section(s)${computedQuestionMarks > 0 ? ` · ${computedQuestionMarks} total marks` : ''}`}
               action={
                 <div className="flex flex-wrap gap-2">
                   <Button
@@ -605,7 +707,7 @@ export function ExamBuilderPage() {
               }
             />
             <CardBody className="space-y-5">
-              {/* Sections (with section-wise CSV upload + per-section question list) */}
+              {/* Sections */}
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -643,13 +745,42 @@ export function ExamBuilderPage() {
                                   prev.map((s, i) => (i === idx ? { ...s, title: e.target.value } : s)),
                                 )
                               }
-                              placeholder="Section title"
+                              onBlur={() =>
+                                setSections((prev) =>
+                                  prev.map((s, i) =>
+                                    i === idx && !s.title.trim()
+                                      ? { ...s, title: `Section ${idx + 1}` }
+                                      : s,
+                                  ),
+                                )
+                              }
+                              placeholder={`Section ${idx + 1}`}
                             />
                           </div>
                           <div className="flex flex-wrap items-center gap-1.5">
                             <Badge variant="neutral">
                               {sec.questionIds.length} Qs · {secMarks}m
                             </Badge>
+                            <Button
+                              type="button"
+                              size="xs"
+                              variant="ghost"
+                              disabled={idx === 0}
+                              onClick={() => moveSection(idx, -1)}
+                              aria-label="Move section up"
+                            >
+                              <ArrowUp className="h-3.5 w-3.5" />
+                            </Button>
+                            <Button
+                              type="button"
+                              size="xs"
+                              variant="ghost"
+                              disabled={idx === sections.length - 1}
+                              onClick={() => moveSection(idx, 1)}
+                              aria-label="Move section down"
+                            >
+                              <ArrowDown className="h-3.5 w-3.5" />
+                            </Button>
                             <Button
                               type="button"
                               size="xs"
@@ -679,9 +810,11 @@ export function ExamBuilderPage() {
                               size="xs"
                               variant="ghost"
                               aria-label="Delete section"
-                              onClick={() =>
-                                setSections((prev) => prev.filter((_, i) => i !== idx))
-                              }
+                              onClick={() => {
+                                const next = sections.filter((_, i) => i !== idx);
+                                setSections(next);
+                                syncTotalMarksFromQuestions(selectedQuestionIds, next);
+                              }}
                             >
                               <Trash2 className="h-3.5 w-3.5 text-rose-500" />
                             </Button>
@@ -699,14 +832,14 @@ export function ExamBuilderPage() {
                               return (
                                 <div
                                   key={qId}
-                                  className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs"
+                                  className="flex items-center justify-between gap-3 px-3.5 py-2 text-xs"
                                 >
-                                  <div className="min-w-0">
+                                  <div className="min-w-0 flex-1">
                                     <div className="flex flex-wrap items-center gap-1.5">
                                       <span className="font-mono font-semibold text-indigo-600">
-                                        #{qIdx + 1}
+                                        {qIdx + 1}.
                                       </span>
-                                      <span className="font-medium text-slate-900 dark:text-white">
+                                      <span className="truncate font-medium text-slate-900 dark:text-white">
                                         {q ? q.questionText : qId}
                                       </span>
                                       {q?.isExamExclusive && (
@@ -720,18 +853,18 @@ export function ExamBuilderPage() {
                                   </div>
                                   <button
                                     type="button"
-                                    onClick={() =>
-                                      setSections((prev) =>
-                                        prev.map((s) =>
-                                          s.id === sec.id
-                                            ? {
-                                                ...s,
-                                                questionIds: s.questionIds.filter((id) => id !== qId),
-                                              }
-                                            : s,
-                                        ),
-                                      )
-                                    }
+                                    onClick={() => {
+                                      const next = sections.map((s) =>
+                                        s.id === sec.id
+                                          ? {
+                                              ...s,
+                                              questionIds: s.questionIds.filter((id) => id !== qId),
+                                            }
+                                          : s,
+                                      );
+                                      setSections(next);
+                                      syncTotalMarksFromQuestions(selectedQuestionIds, next);
+                                    }}
                                     className="cursor-pointer p-1 text-slate-400 hover:text-rose-600"
                                     aria-label="Remove question from section"
                                   >
@@ -786,9 +919,11 @@ export function ExamBuilderPage() {
                         </div>
                         <button
                           type="button"
-                          onClick={() =>
-                            setSelectedQuestionIds((prev) => prev.filter((id) => id !== qId))
-                          }
+                          onClick={() => {
+                            const next = selectedQuestionIds.filter((id) => id !== qId);
+                            setSelectedQuestionIds(next);
+                            syncTotalMarksFromQuestions(next, sections);
+                          }}
                           className="cursor-pointer p-1 text-slate-400 hover:text-rose-600"
                           aria-label="Remove question"
                         >
@@ -803,7 +938,7 @@ export function ExamBuilderPage() {
           </Card>
         </div>
 
-        {/* Settings & Access Control */}
+        {/* Settings, Access Control & Save Bar */}
         <div className="space-y-6">
           <Card>
             <CardHeader title="Proctoring & Delivery Rules" />
@@ -835,6 +970,7 @@ export function ExamBuilderPage() {
                 step="0.05"
                 min={0}
                 max={1}
+                error={errors.negativeMarkingPercentage?.message}
                 {...register('negativeMarkingPercentage')}
               />
               <Textarea
@@ -851,6 +987,40 @@ export function ExamBuilderPage() {
                 value={blockedStudentsText}
                 onChange={(e) => setBlockedStudentsText(e.target.value)}
               />
+            </CardBody>
+          </Card>
+
+          <Card>
+            <CardHeader title="Publish & Save" />
+            <CardBody className="space-y-3">
+              <div className="space-y-1.5 rounded-xl bg-slate-50 p-3 text-xs text-slate-600 dark:bg-slate-800/50 dark:text-slate-300">
+                <div className="flex justify-between">
+                  <span>Questions Assigned</span>
+                  <span className="font-bold text-slate-900 dark:text-white">
+                    {allAssignedQuestionIds.length}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Sections</span>
+                  <span className="font-bold text-slate-900 dark:text-white">
+                    {sections.length}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Target Status</span>
+                  <span className="font-bold text-slate-900 dark:text-white">
+                    {ExamStatus[status] ?? 'Active'}
+                  </span>
+                </div>
+              </div>
+              <Button
+                type="submit"
+                className="w-full"
+                isLoading={saveMutation.isPending}
+                leftIcon={<Save className="h-4 w-4" />}
+              >
+                {isEditing ? 'Save Changes' : 'Create Exam'}
+              </Button>
             </CardBody>
           </Card>
         </div>

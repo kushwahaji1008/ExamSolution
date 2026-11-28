@@ -104,6 +104,7 @@ export interface CreateExamRequest {
   scheduledStartTime?: string | null;
   scheduledEndTime?: string | null;
   type: ExamType;
+  status?: ExamStatus;
   questionIds: string[];
   sections?: ExamSection[];
   settings: ExamSettings;
@@ -113,6 +114,7 @@ export interface CreateExamRequest {
   price: number;
   discountPrice: number;
   allowedStudents: string[];
+  blockedStudents?: string[];
   instructionsHtml?: string | null;
 }
 

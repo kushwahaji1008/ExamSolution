@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { Badge } from '@/components/ui/Badge';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
 
 interface RuleDraft {
   id: string;
@@ -94,6 +95,7 @@ export function AutoGenerateExamModal({
 
   const countMatchingQuestions = (rule: RuleDraft): number => {
     return bankQuestions.filter((q) => {
+      if (q.status === 5) return false; // Exclude Archived questions just like backend
       if (onlyPublished && q.status !== 4) return false;
       if (rule.category && q.categoryId !== rule.category) return false;
       if (rule.subject && q.subjectId !== rule.subject) return false;
@@ -163,35 +165,53 @@ export function AutoGenerateExamModal({
 
   const canSubmit =
     rules.length > 0 &&
-    rules.every((r) => Number(r.count) > 0 && (Boolean(r.subject) || Boolean(r.topic) || Boolean(r.category))) &&
+    rules.every((r) => Number(r.count) > 0) &&
     (mode === 'builder' || title.trim().length >= 3);
+
+  const disabledReason =
+    mode === 'create-exam' && title.trim().length < 3
+      ? 'Enter an Exam Title (at least 3 characters) to create.'
+      : rules.some((r) => !Number(r.count) || Number(r.count) < 1)
+        ? 'Each rule must request at least 1 question.'
+        : null;
 
   return (
     <Modal
       open={open}
       onClose={onClose}
       title={mode === 'create-exam' ? 'Auto-Create Exam from Question Bank' : 'Auto-Select Random Questions by Subject / Topic'}
-      description="Choose Subject, Topic, and Question Count per section — random non-duplicate questions will be picked automatically from your Question Bank."
+      description="Choose Subject, Topic, Difficulty (or leave filters open for any Bank question), and Question Count per section."
       size="xl"
       footer={
-        <>
-          <Button variant="outline" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button
-            disabled={!canSubmit || generateMutation.isPending}
-            isLoading={generateMutation.isPending}
-            onClick={() => generateMutation.mutate()}
-            leftIcon={<Sparkles className="h-4 w-4" />}
-          >
-            {mode === 'create-exam'
-              ? `Create Exam (${totalRequested} Qs)`
-              : `Generate ${totalRequested} Random Questions`}
-          </Button>
-        </>
+        <div className="flex w-full flex-wrap items-center justify-between gap-2">
+          <span className="text-xs text-slate-500 dark:text-slate-400">
+            {disabledReason ?? `${rules.length} section rule(s) · ${totalRequested} question(s) requested`}
+          </span>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button
+              disabled={!canSubmit || generateMutation.isPending}
+              isLoading={generateMutation.isPending}
+              onClick={() => generateMutation.mutate()}
+              leftIcon={<Sparkles className="h-4 w-4" />}
+            >
+              {mode === 'create-exam'
+                ? `Create Exam (${totalRequested} Qs)`
+                : `Generate ${totalRequested} Random Questions`}
+            </Button>
+          </div>
+        </div>
       }
     >
       <div className="space-y-5">
+        {generateMutation.isError && (
+          <ErrorBanner
+            error={generateMutation.error}
+            title="Could not auto-generate exam"
+          />
+        )}
         {mode === 'create-exam' && (
           <div className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4 sm:grid-cols-2 lg:grid-cols-4 dark:border-slate-800 dark:bg-slate-900/60">
             <div className="sm:col-span-2">
