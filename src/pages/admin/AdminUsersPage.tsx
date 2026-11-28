@@ -1,0 +1,606 @@
+import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import {
+  CheckCircle2,
+  Edit3,
+  Lock,
+  MailCheck,
+  Plus,
+  Search,
+  Shield,
+  Trash2,
+  Unlock,
+  UserCheck,
+  Users,
+} from 'lucide-react';
+import { adminUsersApi } from '@/api/adminUsers.api';
+import { useToast } from '@/context/ToastContext';
+import { useDebounce } from '@/hooks/useDebounce';
+import { queryKeys } from '@/lib/queryClient';
+import { extractApiError, formatDate, getRoleLabel } from '@/lib/utils';
+import {
+  createUserAdminSchema,
+  updateUserAdminSchema,
+  type CreateUserAdminValues,
+  type UpdateUserAdminValues,
+} from '@/schemas/admin.schemas';
+import { UserRole, type AdminUserDetail, type UserDto } from '@/types/auth.types';
+import { PageHeader } from '@/components/layouts/PageHeader';
+import { Tabs } from '@/components/ui/Tabs';
+import { Card, CardBody, CardHeader } from '@/components/ui/Card';
+import { Button } from '@/components/ui/Button';
+import { Input } from '@/components/ui/Input';
+import { Select } from '@/components/ui/Select';
+import { Checkbox } from '@/components/ui/Checkbox';
+import { Badge } from '@/components/ui/Badge';
+import { DataTable, type TableColumn } from '@/components/ui/Table';
+import { Pagination } from '@/components/ui/Pagination';
+import { Modal } from '@/components/ui/Modal';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { TableSkeleton } from '@/components/ui/Skeleton';
+import { ErrorBanner } from '@/components/ui/ErrorBanner';
+import { EmptyState } from '@/components/ui/EmptyState';
+
+export function AdminUsersPage() {
+  const toast = useToast();
+  const queryClient = useQueryClient();
+
+  const [tab, setTab] = useState<'users' | 'roles' | 'audit'>('users');
+  const [page, setPage] = useState(1);
+  const [search, setSearch] = useState('');
+  const debouncedSearch = useDebounce(search, 300);
+  const [roleFilter, setRoleFilter] = useState('');
+  const [activeFilter, setActiveFilter] = useState('');
+
+  const [createOpen, setCreateOpen] = useState(false);
+  const [editingUser, setEditingUser] = useState<UserDto | null>(null);
+  const [inspectUser, setInspectUser] = useState<AdminUserDetail | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<UserDto | null>(null);
+
+  const filterParams = {
+    page,
+    pageSize: 15,
+    ...(debouncedSearch.trim() ? { searchQuery: debouncedSearch.trim() } : {}),
+    ...(roleFilter !== '' ? { role: Number(roleFilter) as UserRole } : {}),
+    ...(activeFilter !== '' ? { isActive: activeFilter === 'true' } : {}),
+  };
+
+  const usersQuery = useQuery({
+    queryKey: queryKeys.users.list(filterParams),
+    queryFn: () => adminUsersApi.getUsers(filterParams),
+  });
+
+  const rolesQuery = useQuery({
+    queryKey: ['admin', 'roles'],
+    queryFn: adminUsersApi.getRoles,
+    enabled: tab === 'roles',
+    retry: false,
+  });
+
+  const permissionsQuery = useQuery({
+    queryKey: ['admin', 'permissions'],
+    queryFn: adminUsersApi.getPermissions,
+    enabled: tab === 'roles',
+    retry: false,
+  });
+
+  const auditLogsQuery = useQuery({
+    queryKey: ['admin', 'audit-logs'],
+    queryFn: () => adminUsersApi.getAuditLogs(1, 20),
+    enabled: tab === 'audit',
+    retry: false,
+  });
+
+  const createForm = useForm<CreateUserAdminValues>({
+    resolver: zodResolver(createUserAdminSchema),
+    defaultValues: {
+      email: '',
+      password: '',
+      fullName: '',
+      role: UserRole.Student,
+      isActive: true,
+      isEmailVerified: true,
+    },
+  });
+
+  const editForm = useForm<UpdateUserAdminValues>({
+    resolver: zodResolver(updateUserAdminSchema),
+  });
+
+  const invalidateUsers = () => {
+    queryClient.invalidateQueries({ queryKey: ['users'] });
+  };
+
+  const createMutation = useMutation({
+    mutationFn: adminUsersApi.createUser,
+    onSuccess: (res) => {
+      toast.success('User created', `User ID: ${res.userId}`);
+      createForm.reset();
+      setCreateOpen(false);
+      invalidateUsers();
+    },
+    onError: (err) => toast.error('Creation failed', extractApiError(err).message),
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: ({ userId, payload }: { userId: string; payload: UpdateUserAdminValues }) =>
+      adminUsersApi.updateUser(userId, payload),
+    onSuccess: () => {
+      toast.success('User updated');
+      setEditingUser(null);
+      invalidateUsers();
+    },
+    onError: (err) => toast.error('Update failed', extractApiError(err).message),
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (userId: string) => adminUsersApi.deleteUser(userId),
+    onSuccess: () => {
+      toast.success('User deleted');
+      setDeleteTarget(null);
+      invalidateUsers();
+    },
+    onError: (err) => toast.error('Delete failed', extractApiError(err).message),
+  });
+
+  const openInspector = async (userId: string) => {
+    try {
+      const detail = await adminUsersApi.getUserById(userId);
+      setInspectUser(detail);
+    } catch (err) {
+      toast.error('Failed to load user details', extractApiError(err).message);
+    }
+  };
+
+  const runUserAction = async (label: string, fn: () => Promise<{ message: string }>) => {
+    try {
+      const res = await fn();
+      toast.success(label, res.message);
+      invalidateUsers();
+      if (inspectUser) {
+        const refreshed = await adminUsersApi.getUserById(inspectUser.userId);
+        setInspectUser(refreshed);
+      }
+    } catch (err) {
+      toast.error(`${label} failed`, extractApiError(err).message);
+    }
+  };
+
+  const columns: TableColumn<UserDto>[] = [
+    {
+      key: 'name',
+      header: 'User',
+      render: (u) => (
+        <div>
+          <p className="font-semibold text-slate-900 dark:text-white">{u.fullName}</p>
+          <p className="text-xs text-slate-500">
+            {u.email} · <span className="font-mono">{u.userId}</span>
+          </p>
+        </div>
+      ),
+    },
+    {
+      key: 'role',
+      header: 'Role',
+      render: (u) => <Badge variant="primary">{getRoleLabel(u.role)}</Badge>,
+    },
+    {
+      key: 'verified',
+      header: 'Email / MFA',
+      render: (u) => (
+        <div className="flex gap-1.5">
+          <Badge variant={u.isEmailVerified ? 'success' : 'warning'}>
+            {u.isEmailVerified ? 'Verified' : 'Unverified'}
+          </Badge>
+          {u.mfaEnabled && <Badge variant="info">MFA</Badge>}
+        </div>
+      ),
+    },
+    {
+      key: 'created',
+      header: 'Joined',
+      render: (u) => <span className="text-xs text-slate-500">{formatDate(u.createdAt)}</span>,
+    },
+    {
+      key: 'actions',
+      header: 'Actions',
+      className: 'text-right',
+      render: (u) => (
+        <div className="flex justify-end gap-1.5">
+          <Button size="xs" variant="outline" onClick={() => openInspector(u.userId)}>
+            Manage
+          </Button>
+          <Button
+            size="xs"
+            variant="ghost"
+            onClick={() => {
+              setEditingUser(u);
+              editForm.reset({
+                fullName: u.fullName,
+                role: u.role,
+                isActive: true,
+                isEmailVerified: u.isEmailVerified,
+              });
+            }}
+          >
+            <Edit3 className="h-3.5 w-3.5" />
+          </Button>
+          <Button size="xs" variant="ghost" onClick={() => setDeleteTarget(u)}>
+            <Trash2 className="h-3.5 w-3.5 text-rose-500" />
+          </Button>
+        </div>
+      ),
+    },
+  ];
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Admin User & Access Management"
+        description="Approve teacher registrations, manage account status, security actions, and roles."
+        actions={
+          <Button onClick={() => setCreateOpen(true)} leftIcon={<Plus className="h-4 w-4" />}>
+            Create User
+          </Button>
+        }
+      />
+
+      <Tabs
+        activeTab={tab}
+        onChange={setTab}
+        tabs={[
+          { id: 'users', label: 'Users', count: usersQuery.data?.totalRecords, icon: <Users className="h-4 w-4" /> },
+          { id: 'roles', label: 'Roles & Permissions', icon: <Shield className="h-4 w-4" /> },
+          { id: 'audit', label: 'Audit Logs' },
+        ]}
+      />
+
+      {tab === 'users' && (
+        <Card>
+          <div className="grid grid-cols-1 gap-3 border-b border-slate-100 p-4 sm:grid-cols-3 dark:border-slate-800">
+            <Input
+              placeholder="Search name or email..."
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
+              leftIcon={<Search className="h-4 w-4" />}
+            />
+            <Select
+              value={roleFilter}
+              onChange={(e) => {
+                setRoleFilter(e.target.value);
+                setPage(1);
+              }}
+              placeholder="All Roles"
+              options={[
+                { label: 'Student', value: UserRole.Student },
+                { label: 'Teacher', value: UserRole.Teacher },
+                { label: 'Admin', value: UserRole.Admin },
+                { label: 'SuperAdmin', value: UserRole.SuperAdmin },
+              ]}
+            />
+            <Select
+              value={activeFilter}
+              onChange={(e) => {
+                setActiveFilter(e.target.value);
+                setPage(1);
+              }}
+              placeholder="Any Active Status"
+              options={[
+                { label: 'Active Only', value: 'true' },
+                { label: 'Inactive Only', value: 'false' },
+              ]}
+            />
+          </div>
+
+          {usersQuery.isError ? (
+            <div className="p-4">
+              <ErrorBanner error={usersQuery.error} onRetry={() => usersQuery.refetch()} />
+            </div>
+          ) : usersQuery.isLoading ? (
+            <TableSkeleton rows={6} cols={5} />
+          ) : (
+            <>
+              <DataTable
+                data={usersQuery.data?.data ?? []}
+                columns={columns}
+                rowKey={(u) => u.userId}
+                emptyState={
+                  <div className="p-6">
+                    <EmptyState
+                      icon={<Users className="h-6 w-6" />}
+                      title="No users match your filters"
+                      description="Try clearing search filters or create a new user."
+                    />
+                  </div>
+                }
+              />
+              <Pagination
+                page={usersQuery.data?.page ?? 1}
+                totalPages={usersQuery.data?.totalPages ?? 1}
+                totalRecords={usersQuery.data?.totalRecords}
+                onPageChange={setPage}
+              />
+            </>
+          )}
+        </Card>
+      )}
+
+      {tab === 'roles' && (
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+          <Card>
+            <CardHeader title="Dynamic Roles (/api/v1/roles)" />
+            <CardBody>
+              {rolesQuery.isError ? (
+                <ErrorBanner
+                  error={rolesQuery.error}
+                  title="Roles Service Unavailable"
+                  onRetry={() => rolesQuery.refetch()}
+                />
+              ) : (
+                <div className="space-y-2">
+                  {(rolesQuery.data ?? []).map((r) => (
+                    <div key={r.id} className="rounded-xl border border-slate-200 p-3 text-sm dark:border-slate-800">
+                      <p className="font-semibold">{r.name}</p>
+                      <p className="text-xs text-slate-500">{r.description}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardBody>
+          </Card>
+          <Card>
+            <CardHeader title="Permissions (/api/v1/permissions)" />
+            <CardBody>
+              {permissionsQuery.isError ? (
+                <ErrorBanner
+                  error={permissionsQuery.error}
+                  title="Permissions Service Unavailable"
+                  onRetry={() => permissionsQuery.refetch()}
+                />
+              ) : (
+                <div className="space-y-2">
+                  {(permissionsQuery.data ?? []).map((p) => (
+                    <div key={p.id} className="rounded-xl border border-slate-200 p-3 text-sm dark:border-slate-800">
+                      <p className="font-semibold">{p.name}</p>
+                      <p className="text-xs text-slate-500">{p.description}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardBody>
+          </Card>
+        </div>
+      )}
+
+      {tab === 'audit' && (
+        <Card>
+          <CardHeader title="System Audit Logs (/api/v1/audit-security/audit-logs)" />
+          <CardBody>
+            {auditLogsQuery.isError ? (
+              <ErrorBanner
+                error={auditLogsQuery.error}
+                title="Audit Security Service Unavailable"
+                onRetry={() => auditLogsQuery.refetch()}
+              />
+            ) : (
+              <div className="space-y-2">
+                {(auditLogsQuery.data?.data ?? []).map((log) => (
+                  <div key={log.id} className="rounded-xl border border-slate-200 p-3 text-xs dark:border-slate-800">
+                    <span className="font-semibold">{log.actionType}</span> · {log.details}
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardBody>
+        </Card>
+      )}
+
+      {/* Create User Modal */}
+      <Modal
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        title="Create User (Admin)"
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setCreateOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" form="admin-create-user" isLoading={createMutation.isPending}>
+              Create User
+            </Button>
+          </>
+        }
+      >
+        <form
+          id="admin-create-user"
+          onSubmit={createForm.handleSubmit((vals) => createMutation.mutate(vals))}
+          className="space-y-4"
+        >
+          <Input label="Full Name" error={createForm.formState.errors.fullName?.message} {...createForm.register('fullName')} />
+          <Input label="Email" type="email" error={createForm.formState.errors.email?.message} {...createForm.register('email')} />
+          <Input label="Password" type="password" error={createForm.formState.errors.password?.message} {...createForm.register('password')} />
+          <Select
+            label="Role"
+            options={[
+              { label: 'Student', value: UserRole.Student },
+              { label: 'Teacher', value: UserRole.Teacher },
+              { label: 'Admin', value: UserRole.Admin },
+            ]}
+            {...createForm.register('role', { valueAsNumber: true })}
+          />
+          <div className="flex gap-4">
+            <Checkbox label="Active" {...createForm.register('isActive')} />
+            <Checkbox label="Email Verified" {...createForm.register('isEmailVerified')} />
+          </div>
+        </form>
+      </Modal>
+
+      {/* Edit User Modal */}
+      <Modal
+        open={Boolean(editingUser)}
+        onClose={() => setEditingUser(null)}
+        title={`Edit User ${editingUser?.userId ?? ''}`}
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setEditingUser(null)}>
+              Cancel
+            </Button>
+            <Button type="submit" form="admin-edit-user" isLoading={updateMutation.isPending}>
+              Save
+            </Button>
+          </>
+        }
+      >
+        <form
+          id="admin-edit-user"
+          onSubmit={editForm.handleSubmit((vals) =>
+            editingUser && updateMutation.mutate({ userId: editingUser.userId, payload: vals }),
+          )}
+          className="space-y-4"
+        >
+          <Input label="Full Name" {...editForm.register('fullName')} />
+          <Select
+            label="Role"
+            options={[
+              { label: 'Student', value: UserRole.Student },
+              { label: 'Teacher', value: UserRole.Teacher },
+              { label: 'Admin', value: UserRole.Admin },
+              { label: 'SuperAdmin', value: UserRole.SuperAdmin },
+            ]}
+            {...editForm.register('role', { valueAsNumber: true })}
+          />
+          <div className="flex gap-4">
+            <Checkbox label="Active" {...editForm.register('isActive')} />
+            <Checkbox label="Email Verified" {...editForm.register('isEmailVerified')} />
+          </div>
+        </form>
+      </Modal>
+
+      {/* User Security & Lifecycle Inspector Modal */}
+      <Modal
+        open={Boolean(inspectUser)}
+        onClose={() => setInspectUser(null)}
+        title={`Manage User · ${inspectUser?.fullName ?? ''}`}
+        size="lg"
+      >
+        {inspectUser && (
+          <div className="space-y-5">
+            <div className="grid grid-cols-2 gap-3 rounded-xl bg-slate-50 p-4 text-xs sm:grid-cols-3 dark:bg-slate-800/60">
+              <div>
+                <span className="text-slate-500">User ID</span>
+                <p className="font-mono font-bold">{inspectUser.userId}</p>
+              </div>
+              <div>
+                <span className="text-slate-500">Approval</span>
+                <p className="font-semibold">{inspectUser.isApproved ? 'Approved' : 'Pending Approval'}</p>
+              </div>
+              <div>
+                <span className="text-slate-500">Status</span>
+                <p className="font-semibold">
+                  {inspectUser.isActive ? 'Active' : 'Inactive'} · {inspectUser.isLocked ? 'Locked' : 'Unlocked'}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              {!inspectUser.isApproved && (
+                <Button
+                  size="sm"
+                  variant="success"
+                  onClick={() => runUserAction('Approve User', () => adminUsersApi.approveUser(inspectUser.userId))}
+                  leftIcon={<UserCheck className="h-4 w-4" />}
+                >
+                  Approve Teacher
+                </Button>
+              )}
+              {!inspectUser.isEmailVerified && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => runUserAction('Verify Email', () => adminUsersApi.verifyUserEmail(inspectUser.userId))}
+                  leftIcon={<MailCheck className="h-4 w-4" />}
+                >
+                  Verify Email
+                </Button>
+              )}
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() =>
+                  runUserAction(
+                    inspectUser.isActive ? 'Deactivate User' : 'Activate User',
+                    () =>
+                      inspectUser.isActive
+                        ? adminUsersApi.deactivateUser(inspectUser.userId)
+                        : adminUsersApi.activateUser(inspectUser.userId),
+                  )
+                }
+                leftIcon={<CheckCircle2 className="h-4 w-4" />}
+              >
+                {inspectUser.isActive ? 'Deactivate' : 'Activate'}
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() =>
+                  runUserAction(
+                    inspectUser.isLocked ? 'Unlock User' : 'Lock User',
+                    () =>
+                      inspectUser.isLocked
+                        ? adminUsersApi.unlockUser(inspectUser.userId)
+                        : adminUsersApi.lockUser(inspectUser.userId),
+                  )
+                }
+                leftIcon={inspectUser.isLocked ? <Unlock className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
+              >
+                {inspectUser.isLocked ? 'Unlock' : 'Lock Account'}
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => runUserAction('Reset MFA', () => adminUsersApi.resetUserMfa(inspectUser.userId))}
+              >
+                Reset MFA
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() =>
+                  runUserAction('Revoke Sessions', () => adminUsersApi.revokeUserSessions(inspectUser.userId))
+                }
+              >
+                Revoke Sessions
+              </Button>
+              <Button
+                size="sm"
+                variant="danger"
+                onClick={() =>
+                  runUserAction('Force Password Reset', () =>
+                    adminUsersApi.forcePasswordReset(inspectUser.userId),
+                  )
+                }
+              >
+                Force Password Reset
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={() => deleteTarget && deleteMutation.mutate(deleteTarget.userId)}
+        title="Delete User"
+        confirmLabel="Delete User"
+        isLoading={deleteMutation.isPending}
+        message={`Soft-delete user ${deleteTarget?.fullName ?? ''} (${deleteTarget?.email ?? ''}) and terminate active sessions?`}
+      />
+    </div>
+  );
+}
