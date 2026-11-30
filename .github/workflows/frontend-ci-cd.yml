@@ -1,0 +1,37 @@
+name: Frontend CI/CD Pipeline
+
+on:
+  push:
+    branches: [main, staging]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  typecheck-and-build:
+    name: Typecheck, Vite Build & Static Bundle Checks
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install Dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: TypeScript Check
+        run: npm run typecheck
+
+      - name: Production Vite Bundle
+        env:
+          VITE_API_BASE_URL: ""
+          VITE_APP_NAME: ExamSolution
+        run: npm run build
