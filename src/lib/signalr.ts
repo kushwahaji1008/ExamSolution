@@ -6,7 +6,7 @@ export function createHubConnection(hubPath: '/hubs/notifications' | '/hubs/proc
   return new signalR.HubConnectionBuilder()
     .withUrl(`${env.apiBaseUrl}${hubPath}`, {
       accessTokenFactory: () => tokenStorage.getAccessToken() ?? '',
-      transport: signalR.HttpTransportType.LongPolling,
+      transport: signalR.HttpTransportType.WebSockets | signalR.HttpTransportType.LongPolling,
       withCredentials: true,
     })
     .withAutomaticReconnect([0, 2000, 5000, 10000, 30000])

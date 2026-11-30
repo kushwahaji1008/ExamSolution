@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { apiClient } from '@/lib/apiClient';
 import { env } from '@/lib/env';
+import { resolveYouTubeEmbedUrl } from '@/lib/youtube';
 import { CurriculumType, type MediaAccessResponse } from '@/types/course.types';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
@@ -28,46 +29,6 @@ export function resolvePlatformMediaUrl(url: string): string {
   return `${env.apiBaseUrl}${path}`;
 }
 
-function resolveEmbedVideoUrl(rawUrl: string): string | null {
-  const trimmed = rawUrl.trim();
-  if (!trimmed) return null;
-
-  try {
-    const u = new URL(trimmed);
-    const host = u.hostname.replace(/^www\./, '').toLowerCase();
-
-    if (host === 'youtube.com' || host === 'm.youtube.com') {
-      const v = u.searchParams.get('v');
-      if (v) return `https://www.youtube-nocookie.com/embed/${v}?rel=0&modestbranding=1`;
-      if (u.pathname.startsWith('/embed/')) {
-        return `https://www.youtube-nocookie.com${u.pathname}?rel=0&modestbranding=1`;
-      }
-    }
-    if (host === 'youtu.be') {
-      const id = u.pathname.replace('/', '').trim();
-      if (id) return `https://www.youtube-nocookie.com/embed/${id}?rel=0&modestbranding=1`;
-    }
-    if (host === 'vimeo.com') {
-      const id = u.pathname.split('/').filter(Boolean)[0];
-      if (id && /^\d+$/.test(id)) return `https://player.vimeo.com/video/${id}`;
-    }
-    if (host === 'player.vimeo.com') {
-      return trimmed;
-    }
-    if (host === 'drive.google.com' && u.pathname.includes('/file/d/')) {
-      const parts = u.pathname.split('/');
-      const idx = parts.indexOf('d');
-      if (idx >= 0 && parts[idx + 1]) {
-        return `https://drive.google.com/file/d/${parts[idx + 1]}/preview`;
-      }
-    }
-  } catch {
-    return null;
-  }
-
-  return null;
-}
-
 export function isPdfContent(access: MediaAccessResponse): boolean {
   if (access.itemType === CurriculumType.Document) return true;
   const clean = access.streamUrl.split('?')[0].toLowerCase();
@@ -76,9 +37,7 @@ export function isPdfContent(access: MediaAccessResponse): boolean {
 
 export function isVideoContent(access: MediaAccessResponse): boolean {
   if (access.itemType === CurriculumType.Video) return true;
-  if (resolveEmbedVideoUrl(access.streamUrl)) return true;
-  const clean = access.streamUrl.split('?')[0].toLowerCase();
-  return ['.mp4', '.webm', '.mov', '.m4v', '.ogg'].some((ext) => clean.endsWith(ext));
+  return Boolean(resolveYouTubeEmbedUrl(access.streamUrl));
 }
 
 interface ProtectedPdfCanvasViewerProps {
@@ -302,11 +261,8 @@ export function ProtectedVideoPlayer({
   streamUrl,
   title,
   watermarkText,
-  videoRef,
-  onEnded,
 }: ProtectedVideoPlayerProps) {
-  const embedUrl = useMemo(() => resolveEmbedVideoUrl(streamUrl), [streamUrl]);
-  const resolvedDirectUrl = useMemo(() => resolvePlatformMediaUrl(streamUrl), [streamUrl]);
+  const embedUrl = useMemo(() => resolveYouTubeEmbedUrl(streamUrl), [streamUrl]);
 
   if (embedUrl) {
     return (
@@ -332,29 +288,12 @@ export function ProtectedVideoPlayer({
   }
 
   return (
-    <div
-      onContextMenu={(e) => e.preventDefault()}
-      className="relative overflow-hidden rounded-xl bg-slate-950 select-none print:hidden"
-    >
-      <video
-        ref={videoRef}
-        src={resolvedDirectUrl}
-        controls
-        controlsList="nodownload"
-        disablePictureInPicture
-        playsInline
-        onContextMenu={(e) => e.preventDefault()}
-        className="aspect-video w-full"
-        onEnded={(e) => {
-          const v = e.currentTarget;
-          onEnded?.(v.duration || 0);
-        }}
-      />
-      {watermarkText && (
-        <div className="pointer-events-none absolute top-3 right-3 rounded-md bg-slate-950/60 px-2.5 py-1 text-[10px] font-semibold tracking-wide text-white/75 backdrop-blur-xs">
-          {watermarkText}
-        </div>
-      )}
+    <div className="flex aspect-video flex-col items-center justify-center gap-2 rounded-xl border border-slate-800 bg-slate-950 p-6 text-center text-sm text-slate-300">
+      <AlertCircle className="h-6 w-6 text-amber-400" />
+      <p className="font-medium text-white">YouTube Video Required</p>
+      <p className="max-w-md text-xs text-slate-400">
+        This platform plays embedded YouTube videos only. Self-hosted video files are disabled.
+      </p>
     </div>
   );
 }

@@ -75,7 +75,6 @@ export function CourseDetailPage() {
   const [addItemSectionId, setAddItemSectionId] = useState<string | null>(null);
   const [newInstructorId, setNewInstructorId] = useState('');
   const [uploadingMedia, setUploadingMedia] = useState(false);
-  const [uploadProgress, setUploadProgress] = useState(0);
   const [openingItemId, setOpeningItemId] = useState<string | null>(null);
   const [viewerAccess, setViewerAccess] = useState<MediaAccessResponse | null>(null);
 
@@ -124,7 +123,14 @@ export function CourseDetailPage() {
   };
 
   const enrollMutation = useMutation({
-    mutationFn: () => enrollmentApi.buyCourse(courseId, courseQuery.data?.coursePrice ?? 0),
+    mutationFn: () => {
+      const c = courseQuery.data;
+      const effectivePrice =
+        c && c.discountCoursePrice > 0 && c.discountCoursePrice < c.coursePrice
+          ? c.discountCoursePrice
+          : (c?.coursePrice ?? 0);
+      return enrollmentApi.buyCourse(courseId, effectivePrice);
+    },
     onSuccess: (res) => {
       toast.success('Enrolled!', res.message);
       setEnrollConfirmOpen(false);
@@ -243,7 +249,6 @@ export function CourseDetailPage() {
     const file = e.target.files?.[0];
     if (!file) return;
     setUploadingMedia(true);
-    setUploadProgress(0);
     try {
       const res = await storageApi.uploadCoursePdf(file);
       itemForm.setValue('contentUrl', res.url, { shouldValidate: true });
@@ -253,26 +258,6 @@ export function CourseDetailPage() {
       toast.error('Upload failed', extractApiError(err).message);
     } finally {
       setUploadingMedia(false);
-      setUploadProgress(0);
-      e.target.value = '';
-    }
-  };
-
-  const handleUploadVideo = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setUploadingMedia(true);
-    setUploadProgress(0);
-    try {
-      const res = await storageApi.uploadCourseVideo(file, setUploadProgress);
-      itemForm.setValue('contentUrl', res.url, { shouldValidate: true });
-      itemForm.setValue('type', CurriculumType.Video);
-      toast.success('Video uploaded', res.message);
-    } catch (err) {
-      toast.error('Video upload failed', extractApiError(err).message);
-    } finally {
-      setUploadingMedia(false);
-      setUploadProgress(0);
       e.target.value = '';
     }
   };
@@ -784,15 +769,15 @@ export function CourseDetailPage() {
           </div>
           <Input
             label="Content URL"
-            placeholder="Upload protected PDF/Video below or paste embed URL..."
+            placeholder="Upload protected PDF below or paste YouTube URL (https://youtu.be/...)"
             error={itemForm.formState.errors.contentUrl?.message}
             {...itemForm.register('contentUrl')}
           />
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          <div className="space-y-2">
             <label className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border border-dashed border-slate-200 p-3 text-xs hover:border-indigo-400 dark:border-slate-700">
               <span className="flex items-center gap-2 font-medium text-slate-600 dark:text-slate-300">
                 <Upload className="h-4 w-4 text-indigo-600" />
-                {uploadingMedia ? 'Uploading...' : 'Upload PDF (max 20MB)'}
+                {uploadingMedia ? 'Uploading PDF...' : 'Upload PDF Material (max 20MB)'}
               </span>
               <input
                 type="file"
@@ -805,26 +790,10 @@ export function CourseDetailPage() {
                 PDF
               </span>
             </label>
-            <label className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border border-dashed border-slate-200 p-3 text-xs hover:border-indigo-400 dark:border-slate-700">
-              <span className="flex items-center gap-2 font-medium text-slate-600 dark:text-slate-300">
-                <PlayCircle className="h-4 w-4 text-indigo-600" />
-                {uploadingMedia && uploadProgress > 0 ? `Uploading ${uploadProgress}%` : 'Upload Video (max 200MB)'}
-              </span>
-              <input
-                type="file"
-                accept=".mp4,.webm,.mov,.m4v,video/mp4,video/webm,video/quicktime"
-                onChange={handleUploadVideo}
-                disabled={uploadingMedia}
-                className="sr-only"
-              />
-              <span className="rounded-lg bg-indigo-50 px-2 py-1 font-semibold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
-                Video
-              </span>
-            </label>
           </div>
           <p className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
             <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
-            Uploaded PDFs and videos are streamed inside our protected platform viewer only.
+            Uploaded PDFs use signed platform streaming; videos must be embedded via YouTube URLs only.
           </p>
           <Checkbox
             label="Allow free preview without enrollment"

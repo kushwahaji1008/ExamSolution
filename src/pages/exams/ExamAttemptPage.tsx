@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { isAxiosError } from 'axios';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import {
@@ -16,12 +17,12 @@ import {
 import { attemptsApi } from '@/api/attempts.api';
 import { examsApi } from '@/api/exams.api';
 import { proctoringApi } from '@/api/proctoring.api';
-import { questionsApi } from '@/api/questions.api';
 import { useToast } from '@/context/ToastContext';
 import { useSignalR } from '@/hooks/useSignalR';
 import { queryKeys } from '@/lib/queryClient';
 import { extractApiError, formatCountdown } from '@/lib/utils';
-import { AttemptStatus, type SubmitAnswerRequest } from '@/types/exam.types';
+import { useExamAttemptStore } from '@/store/useExamAttemptStore';
+import { AttemptStatus, type SaveResponseResult, type SubmitAnswerRequest } from '@/types/exam.types';
 import { SnapshotType, ViolationSeverity, ViolationType, type AIAnalysis } from '@/types/proctoring.types';
 import { QuestionType, type QuestionDto } from '@/types/question.types';
 import { Button } from '@/components/ui/Button';
@@ -40,11 +41,27 @@ export function ExamAttemptPage() {
   const toast = useToast();
 
   const [currentIdx, setCurrentIdx] = useState(0);
-  const [localAnswers, setLocalAnswers] = useState<Record<string, SubmitAnswerRequest>>({});
-  const [flaggedMap, setFlaggedMap] = useState<Record<string, boolean>>({});
-  const [visitedIds, setVisitedIds] = useState<Set<string>>(new Set());
   const [remainingSeconds, setRemainingSeconds] = useState<number | null>(null);
   const [submitOpen, setSubmitOpen] = useState(false);
+
+  const recovery = useExamAttemptStore((s) => s.sessions[attemptId]);
+  const hydrateFromServer = useExamAttemptStore((s) => s.hydrateFromServer);
+  const setClockSync = useExamAttemptStore((s) => s.setClockSync);
+  const markVisited = useExamAttemptStore((s) => s.markVisited);
+  const setFlagLocal = useExamAttemptStore((s) => s.setFlagLocal);
+  const stageLocalAnswer = useExamAttemptStore((s) => s.stageLocalAnswer);
+  const markQuestionSaved = useExamAttemptStore((s) => s.markQuestionSaved);
+  const markQuestionSaveFailed = useExamAttemptStore((s) => s.markQuestionSaveFailed);
+  const setSaveStatus = useExamAttemptStore((s) => s.setSaveStatus);
+  const setSubmitting = useExamAttemptStore((s) => s.setSubmitting);
+  const clearAttemptRecovery = useExamAttemptStore((s) => s.clearAttemptRecovery);
+
+  const localAnswers = recovery?.answers ?? {};
+  const flaggedMap = recovery?.flaggedMap ?? {};
+  const visitedIds = useMemo(() => new Set(recovery?.visitedIds ?? []), [recovery?.visitedIds]);
+  const saveStatus = recovery?.saveStatus ?? 'idle';
+  const lastSavedAt = recovery?.lastSavedAt ?? null;
+  const isSubmitting = recovery?.isSubmitting ?? false;
 
   // Proctoring states
   const [proctoringSessionId, setProctoringSessionId] = useState<string | null>(null);
@@ -57,11 +74,20 @@ export function ExamAttemptPage() {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const autoSubmittedRef = useRef(false);
+  const debounceTimerRef = useRef<number | null>(null);
+  const lastTabViolationAtRef = useRef(0);
 
   const attemptQuery = useQuery({
     queryKey: queryKeys.exams.attempt(attemptId),
     queryFn: () => attemptsApi.getById(attemptId),
     enabled: Boolean(attemptId),
+  });
+
+  const timerQuery = useQuery({
+    queryKey: ['attempt-timer', attemptId],
+    queryFn: () => attemptsApi.getTimer(attemptId),
+    enabled: Boolean(attemptId) && attemptQuery.data?.status === AttemptStatus.InProgress,
+    refetchInterval: 30000,
   });
 
   const examQuery = useQuery({
@@ -70,46 +96,32 @@ export function ExamAttemptPage() {
     enabled: Boolean(attemptQuery.data?.examId),
   });
 
-  const questionIds = useMemo(() => {
-    const ex = examQuery.data;
-    if (!ex) return [];
-    const fromSections = ex.sections.flatMap((s) => s.questionIds);
-    return Array.from(new Set([...(ex.questionIds ?? []), ...fromSections]));
-  }, [examQuery.data]);
-
   const questionsQuery = useQuery({
-    queryKey: ['attempt-questions', attemptId, questionIds],
-    queryFn: () => questionsApi.getBulkByIds(questionIds),
-    enabled: questionIds.length > 0,
+    queryKey: ['attempt-questions', attemptId],
+    queryFn: () => attemptsApi.getQuestions(attemptId),
+    enabled: Boolean(attemptId),
   });
 
   const questions: QuestionDto[] = questionsQuery.data ?? [];
   const currentQuestion = questions[currentIdx];
 
-  // Hydrate initial attempt answers & flags
+  // Hydrate initial attempt answers, flags, and authoritative server clock
   useEffect(() => {
-    const attempt = attemptQuery.data;
-    if (!attempt) return;
-    const ansMap: Record<string, SubmitAnswerRequest> = {};
-    attempt.answers.forEach((a) => {
-      ansMap[a.questionId] = {
-        selectedOption: a.selectedOption ?? null,
-        selectedOptions: a.selectedOptions ?? [],
-        textAnswer: a.textAnswer ?? null,
-        codeAnswer: a.codeAnswer ?? null,
-      };
-    });
-    setLocalAnswers(ansMap);
-    setFlaggedMap(attempt.questionFlags ?? {});
-    setVisitedIds(new Set(attempt.visitedQuestions ?? []));
-  }, [attemptQuery.data]);
+    if (!attemptId || !attemptQuery.data) return;
+    hydrateFromServer(attemptId, attemptQuery.data, timerQuery.data);
+  }, [attemptId, attemptQuery.data, timerQuery.data, hydrateFromServer]);
+
+  useEffect(() => {
+    if (!attemptId || !timerQuery.data) return;
+    setClockSync(attemptId, timerQuery.data.serverUtcNow, timerQuery.data.expiresAt);
+  }, [attemptId, timerQuery.data, setClockSync]);
 
   // Mark current question visited
   useEffect(() => {
-    if (currentQuestion) {
-      setVisitedIds((prev) => new Set(prev).add(currentQuestion.id));
+    if (attemptId && currentQuestion) {
+      markVisited(attemptId, currentQuestion.id);
     }
-  }, [currentQuestion]);
+  }, [attemptId, currentQuestion, markVisited]);
 
   // SignalR Proctoring Hub
   const { connection: proctoringHub } = useSignalR(
@@ -162,13 +174,17 @@ export function ExamAttemptPage() {
     };
   }, [proctoringHub, toast]);
 
-  // Tab switch detection
+  // Tab switch detection (coalesced to avoid duplicate request storms)
   useEffect(() => {
     const exam = examQuery.data;
     if (!exam?.settings?.preventTabSwitch || !proctoringSessionId) return;
 
     const onVisibilityChange = () => {
       if (document.hidden && proctoringSessionId) {
+        const now = Date.now();
+        if (now - lastTabViolationAtRef.current < 2000) return;
+        lastTabViolationAtRef.current = now;
+
         setViolationCount((c) => c + 1);
         proctoringApi
           .reportViolation({
@@ -178,7 +194,6 @@ export function ExamAttemptPage() {
             severity: ViolationSeverity.Medium,
           })
           .catch(() => undefined);
-        attemptsApi.logActivity(attemptId, 'TabSwitch detected').catch(() => undefined);
         proctoringHub
           ?.invoke('ReportViolation', proctoringSessionId, 'TabSwitch', 'Tab switched during exam')
           .catch(() => undefined);
@@ -188,23 +203,92 @@ export function ExamAttemptPage() {
 
     document.addEventListener('visibilitychange', onVisibilityChange);
     return () => document.removeEventListener('visibilitychange', onVisibilityChange);
-  }, [examQuery.data, proctoringSessionId, attemptId, proctoringHub, toast]);
+  }, [examQuery.data, proctoringSessionId, proctoringHub, toast]);
+
+  const transmitResponse = useCallback(
+    async (questionId: string, answer: SubmitAnswerRequest, revision: number, clientRequestId: string) => {
+      try {
+        const ack: SaveResponseResult = await attemptsApi.saveResponse(attemptId, questionId, {
+          ...answer,
+          revision,
+          clientRequestId,
+        });
+        markQuestionSaved(attemptId, questionId, ack.revision, ack.savedAtUtc);
+      } catch (err) {
+        const isOffline = typeof navigator !== 'undefined' && !navigator.onLine;
+        const networkDown = isOffline || (isAxiosError(err) && !err.response);
+        const conflictRev =
+          isAxiosError<{ revision?: number }>(err) && err.response?.status === 409
+            ? err.response.data?.revision
+            : undefined;
+        const msg = extractApiError(err, 'Could not save answer').message;
+        markQuestionSaveFailed(attemptId, questionId, networkDown, msg, conflictRev);
+        if (!networkDown && conflictRev === undefined) {
+          toast.error('Could not save answer', msg);
+        }
+      }
+    },
+    [attemptId, markQuestionSaved, markQuestionSaveFailed, toast],
+  );
+
+  const flushPendingQueue = useCallback(async () => {
+    const sess = useExamAttemptStore.getState().getSession(attemptId);
+    if (!sess.pendingQuestionIds.length) return;
+    setSaveStatus(attemptId, 'saving');
+    for (const qId of [...sess.pendingQuestionIds]) {
+      const latest = useExamAttemptStore.getState().getSession(attemptId);
+      const ans = latest.answers[qId];
+      if (!ans) continue;
+      const rev = latest.revisions[qId] ?? 1;
+      const key = latest.pendingClientKeys[qId] ?? '';
+      await transmitResponse(qId, ans, rev, key);
+    }
+  }, [attemptId, setSaveStatus, transmitResponse]);
+
+  useEffect(() => {
+    const onOnline = () => {
+      flushPendingQueue().catch(() => undefined);
+    };
+    const onOffline = () => {
+      if (attemptId) setSaveStatus(attemptId, 'offline');
+    };
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+      if (debounceTimerRef.current !== null) {
+        window.clearTimeout(debounceTimerRef.current);
+      }
+    };
+  }, [attemptId, flushPendingQueue, setSaveStatus]);
 
   const submitMutation = useMutation({
     mutationFn: async () => {
+      if (isSubmitting) return;
+      setSubmitting(attemptId, true);
+      if (debounceTimerRef.current !== null) {
+        window.clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = null;
+      }
+      await flushPendingQueue().catch(() => undefined);
       await attemptsApi.submitAttempt(attemptId);
       if (proctoringSessionId) {
         await proctoringApi.endSession(proctoringSessionId).catch(() => undefined);
       }
     },
     onSuccess: () => {
+      clearAttemptRecovery(attemptId);
       toast.success('Exam submitted', 'Your responses have been recorded.');
       navigate('/results', { replace: true });
     },
-    onError: (err) => toast.error('Submission failed', extractApiError(err).message),
+    onError: (err) => {
+      setSubmitting(attemptId, false);
+      toast.error('Submission failed', extractApiError(err).message);
+    },
   });
 
-  // Countdown timer & auto-submit
+  // Authoritative server-synced countdown timer & auto-submit
   useEffect(() => {
     const attempt = attemptQuery.data;
     const exam = examQuery.data;
@@ -214,11 +298,18 @@ export function ExamAttemptPage() {
     const startMs = new Date(attempt.startedAt).getTime();
 
     const updateTick = () => {
-      const elapsedSec = Math.floor((Date.now() - startMs) / 1000) - (attempt.totalPausedSeconds || 0);
-      const rem = Math.max(0, totalAllottedSec - elapsedSec);
+      const sess = useExamAttemptStore.getState().getSession(attemptId);
+      const synchronizedNowMs = Date.now() + (sess.serverOffsetMs || 0);
+      let rem: number;
+      if (sess.expiresAtMs !== null) {
+        rem = Math.max(0, Math.ceil((sess.expiresAtMs - synchronizedNowMs) / 1000));
+      } else {
+        const elapsedSec = Math.floor((synchronizedNowMs - startMs) / 1000) - (attempt.totalPausedSeconds || 0);
+        rem = Math.max(0, totalAllottedSec - elapsedSec);
+      }
       setRemainingSeconds(rem);
 
-      if (rem === 0 && exam.settings?.enableAutoSubmit && !autoSubmittedRef.current) {
+      if (rem === 0 && exam.settings?.enableAutoSubmit && !autoSubmittedRef.current && !sess.isSubmitting) {
         autoSubmittedRef.current = true;
         submitMutation.mutate();
       }
@@ -228,7 +319,7 @@ export function ExamAttemptPage() {
     const interval = window.setInterval(updateTick, 1000);
     return () => window.clearInterval(interval);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [attemptQuery.data, examQuery.data]);
+  }, [attemptQuery.data, examQuery.data, attemptId]);
 
   // Webcam toggle & snapshot capture
   const stopWebcam = useCallback(() => {
@@ -277,22 +368,45 @@ export function ExamAttemptPage() {
     }
   };
 
-  const saveAnswerMutation = useMutation({
-    mutationFn: ({ questionId, answer }: { questionId: string; answer: SubmitAnswerRequest }) =>
-      attemptsApi.saveAnswer(attemptId, questionId, answer),
-    onError: (err) => toast.error('Could not save answer', extractApiError(err).message),
-  });
+  const handleSaveCurrent = useCallback(
+    (nextAns: SubmitAnswerRequest) => {
+      if (!currentQuestion || !attemptId) return;
+      if (debounceTimerRef.current !== null) {
+        window.clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = null;
+      }
+      const isOnline = typeof navigator === 'undefined' || navigator.onLine;
+      const { revision, clientRequestId } = stageLocalAnswer(attemptId, currentQuestion.id, nextAns, isOnline);
+      if (isOnline) {
+        void transmitResponse(currentQuestion.id, nextAns, revision, clientRequestId);
+      }
+    },
+    [attemptId, currentQuestion, stageLocalAnswer, transmitResponse],
+  );
 
-  const handleSaveCurrent = (nextAns: SubmitAnswerRequest) => {
-    if (!currentQuestion) return;
-    setLocalAnswers((prev) => ({ ...prev, [currentQuestion.id]: nextAns }));
-    saveAnswerMutation.mutate({ questionId: currentQuestion.id, answer: nextAns });
-  };
+  const handleDebouncedTextChange = useCallback(
+    (nextAns: SubmitAnswerRequest) => {
+      if (!currentQuestion || !attemptId) return;
+      const qId = currentQuestion.id;
+      const isOnline = typeof navigator === 'undefined' || navigator.onLine;
+      const { revision, clientRequestId } = stageLocalAnswer(attemptId, qId, nextAns, isOnline);
+      if (debounceTimerRef.current !== null) {
+        window.clearTimeout(debounceTimerRef.current);
+      }
+      if (isOnline) {
+        debounceTimerRef.current = window.setTimeout(() => {
+          debounceTimerRef.current = null;
+          void transmitResponse(qId, nextAns, revision, clientRequestId);
+        }, 450);
+      }
+    },
+    [attemptId, currentQuestion, stageLocalAnswer, transmitResponse],
+  );
 
   const toggleFlag = async () => {
     if (!currentQuestion) return;
     const isFlagged = !flaggedMap[currentQuestion.id];
-    setFlaggedMap((prev) => ({ ...prev, [currentQuestion.id]: isFlagged }));
+    setFlagLocal(attemptId, currentQuestion.id, isFlagged);
     try {
       if (isFlagged) {
         await attemptsApi.markReview(attemptId, currentQuestion.id);
@@ -365,6 +479,7 @@ export function ExamAttemptPage() {
           </div>
           <Button
             variant="primary"
+            disabled={isSubmitting || submitMutation.isPending}
             onClick={() => setSubmitOpen(true)}
             leftIcon={<Send className="h-4 w-4" />}
           >
@@ -492,16 +607,13 @@ export function ExamAttemptPage() {
                     placeholder="Type your response..."
                     value={currentAns.textAnswer ?? ''}
                     onChange={(e) =>
-                      setLocalAnswers((prev) => ({
-                        ...prev,
-                        [currentQuestion.id]: { ...currentAns, textAnswer: e.target.value },
-                      }))
+                      handleDebouncedTextChange({ ...currentAns, textAnswer: e.target.value })
                     }
                   />
                   <Button
                     size="sm"
                     variant="outline"
-                    isLoading={saveAnswerMutation.isPending}
+                    isLoading={saveStatus === 'saving'}
                     onClick={() => handleSaveCurrent(currentAns)}
                   >
                     Save Response
@@ -516,10 +628,7 @@ export function ExamAttemptPage() {
                     placeholder="Enter your answer..."
                     value={currentAns.textAnswer ?? ''}
                     onChange={(e) =>
-                      setLocalAnswers((prev) => ({
-                        ...prev,
-                        [currentQuestion.id]: { ...currentAns, textAnswer: e.target.value },
-                      }))
+                      handleDebouncedTextChange({ ...currentAns, textAnswer: e.target.value })
                     }
                   />
                   <Button size="sm" variant="outline" onClick={() => handleSaveCurrent(currentAns)}>
@@ -537,10 +646,7 @@ export function ExamAttemptPage() {
                     placeholder="// Write your solution code..."
                     value={currentAns.codeAnswer ?? ''}
                     onChange={(e) =>
-                      setLocalAnswers((prev) => ({
-                        ...prev,
-                        [currentQuestion.id]: { ...currentAns, codeAnswer: e.target.value },
-                      }))
+                      handleDebouncedTextChange({ ...currentAns, codeAnswer: e.target.value })
                     }
                   />
                   <Button size="sm" variant="outline" onClick={() => handleSaveCurrent(currentAns)}>
@@ -558,8 +664,16 @@ export function ExamAttemptPage() {
                 >
                   Previous
                 </Button>
-                <span className="text-xs text-slate-400">
-                  {saveAnswerMutation.isPending ? 'Saving...' : 'Synced'}
+                <span className="text-xs text-slate-500 dark:text-slate-400">
+                  {saveStatus === 'saving'
+                    ? 'Saving...'
+                    : saveStatus === 'offline'
+                      ? 'Offline · queued for retry'
+                      : saveStatus === 'error'
+                        ? 'Save issue · retry queued'
+                        : saveStatus === 'saved' && lastSavedAt
+                          ? `Saved at ${new Date(lastSavedAt).toLocaleTimeString()}`
+                          : 'Ready'}
                 </span>
                 <Button
                   variant="outline"

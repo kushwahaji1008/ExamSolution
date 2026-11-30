@@ -150,8 +150,12 @@ export const authApi = {
     return data;
   },
 
-  mfaChallenge: async (userId: string, code: string): Promise<LoginResponse> => {
-    const { data } = await apiClient.post<LoginResponse>('/api/v1/auth/mfa/challenge', { userId, code });
+  mfaChallenge: async (userId: string, code: string, mfaChallengeToken?: string): Promise<LoginResponse> => {
+    const { data } = await apiClient.post<LoginResponse>('/api/v1/auth/mfa/challenge', {
+      userId,
+      code,
+      mfaChallengeToken,
+    });
     return data;
   },
 
@@ -165,8 +169,16 @@ export const authApi = {
     return data;
   },
 
-  verifyRecoveryCode: async (userId: string, code: string): Promise<LoginResponse> => {
-    const { data } = await apiClient.post<LoginResponse>('/api/v1/auth/mfa/recovery-codes/verify', { userId, code });
+  verifyRecoveryCode: async (
+    userId: string,
+    code: string,
+    mfaChallengeToken?: string,
+  ): Promise<LoginResponse> => {
+    const { data } = await apiClient.post<LoginResponse>('/api/v1/auth/mfa/recovery-codes/verify', {
+      userId,
+      code,
+      mfaChallengeToken,
+    });
     return data;
   },
 

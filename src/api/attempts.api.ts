@@ -1,6 +1,42 @@
 import { apiClient } from '@/lib/apiClient';
-import type { AttemptDto, ExamAttempt, SubmitAnswerRequest } from '@/types/exam.types';
+import type {
+  AttemptDto,
+  AttemptTimerResponse,
+  ExamAttempt,
+  SaveResponseResult,
+  SubmitAnswerRequest,
+} from '@/types/exam.types';
 import type { MessageResponse } from '@/types/common.types';
+import { QuestionStatus, QuestionType, type QuestionDto, type QuestionOption } from '@/types/question.types';
+
+interface AttemptQuestionApiItem {
+  id: string;
+  questionText: string;
+  type: QuestionType | string;
+  options: QuestionOption[];
+  marks: number;
+  negativeMarks?: number | null;
+  imageUrl?: string | null;
+  codeSnippet?: string | null;
+}
+
+const QUESTION_TYPE_NAME_MAP: Record<string, QuestionType> = {
+  mcq: QuestionType.MCQ,
+  multiplecorrect: QuestionType.MultipleCorrect,
+  truefalse: QuestionType.TrueFalse,
+  subjective: QuestionType.Subjective,
+  longanswer: QuestionType.LongAnswer,
+  codeevaluation: QuestionType.CodeEvaluation,
+  fillintheblanks: QuestionType.FillInTheBlanks,
+};
+
+function normalizeQuestionType(raw: QuestionType | string): QuestionType {
+  if (typeof raw === 'number' && raw in QuestionType) return raw;
+  const trimmed = String(raw).trim();
+  const numeric = Number(trimmed);
+  if (!Number.isNaN(numeric) && numeric in QuestionType) return numeric as QuestionType;
+  return QUESTION_TYPE_NAME_MAP[trimmed.toLowerCase()] ?? QuestionType.MCQ;
+}
 
 export const attemptsApi = {
   startAttempt: async (examId: string): Promise<{ message: string; attempt: ExamAttempt }> => {
@@ -13,6 +49,23 @@ export const attemptsApi = {
     return data;
   },
 
+  getQuestions: async (attemptId: string): Promise<QuestionDto[]> => {
+    const { data } = await apiClient.get<AttemptQuestionApiItem[]>(`/api/v1/attempts/${attemptId}/questions`);
+    return data.map((q) => ({
+      id: q.id,
+      questionText: q.questionText,
+      type: normalizeQuestionType(q.type),
+      options: q.options ?? [],
+      marks: q.marks,
+      difficultyId: '',
+      imageUrl: q.imageUrl ?? null,
+      codeSnippet: q.codeSnippet ?? null,
+      status: QuestionStatus.Published,
+      version: 1,
+      createdAt: '',
+    }));
+  },
+
   saveAnswer: async (
     attemptId: string,
     questionId: string,
@@ -22,6 +75,37 @@ export const attemptsApi = {
       `/api/v1/attempts/${attemptId}/questions/${questionId}/answer`,
       payload,
     );
+    return data;
+  },
+
+  saveResponse: async (
+    attemptId: string,
+    questionId: string,
+    payload: SubmitAnswerRequest,
+  ): Promise<SaveResponseResult> => {
+    const { data } = await apiClient.put<SaveResponseResult>(
+      `/api/v1/attempts/${attemptId}/responses/${questionId}`,
+      payload,
+    );
+    return data;
+  },
+
+  getTimer: async (attemptId: string): Promise<AttemptTimerResponse> => {
+    const { data } = await apiClient.get<AttemptTimerResponse>(`/api/v1/attempts/${attemptId}/timer`);
+    return data;
+  },
+
+  syncAttempt: async (
+    attemptId: string,
+    answers: Array<{ questionId: string } & SubmitAnswerRequest>,
+    currentQuestionId?: string,
+  ): Promise<{ message: string; syncedCount: number; timeRemainingSeconds: number; serverUtcNow: string }> => {
+    const { data } = await apiClient.post<{
+      message: string;
+      syncedCount: number;
+      timeRemainingSeconds: number;
+      serverUtcNow: string;
+    }>(`/api/v1/attempts/${attemptId}/sync`, { answers, currentQuestionId });
     return data;
   },
 

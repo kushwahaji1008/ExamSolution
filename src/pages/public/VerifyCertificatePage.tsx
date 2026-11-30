@@ -137,9 +137,9 @@ export function VerifyCertificatePage() {
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-slate-500 dark:text-slate-400">Student User ID</dt>
-                    <dd className="mt-0.5 font-mono font-semibold text-slate-900 dark:text-white">
-                      {result.certificate.userId}
+                    <dt className="text-slate-500 dark:text-slate-400">Credential Status</dt>
+                    <dd className="mt-0.5 font-semibold text-emerald-700 dark:text-emerald-300">
+                      Authentic & Active
                     </dd>
                   </div>
                   <div>

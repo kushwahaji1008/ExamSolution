@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { isAxiosError } from 'axios';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -26,6 +27,7 @@ export function LoginPage() {
   // MFA Challenge state
   const [mfaRequired, setMfaRequired] = useState(false);
   const [mfaUserId, setMfaUserId] = useState('');
+  const [mfaChallengeToken, setMfaChallengeToken] = useState('');
   const [mfaCode, setMfaCode] = useState('');
   const [useRecovery, setUseRecovery] = useState(false);
   const [mfaLoading, setMfaLoading] = useState(false);
@@ -54,6 +56,7 @@ export function LoginPage() {
       if (response.requiresMfa) {
         setMfaRequired(true);
         setMfaUserId(response.user?.userId ?? '');
+        setMfaChallengeToken(response.mfaChallengeToken ?? '');
         return;
       }
       toast.success('Welcome back', `Signed in as ${response.user.fullName}`);
@@ -61,8 +64,13 @@ export function LoginPage() {
     } catch (err) {
       const parsed = extractApiError(err, 'Invalid email or password.');
       if (parsed.message === 'MFA_REQUIRED') {
+        const challengeData = isAxiosError<{ userId?: string; mfaChallengeToken?: string }>(err)
+          ? err.response?.data
+          : undefined;
+        if (challengeData?.userId) setMfaUserId(challengeData.userId);
+        if (challengeData?.mfaChallengeToken) setMfaChallengeToken(challengeData.mfaChallengeToken);
         setMfaRequired(true);
-        toast.info('Multi-factor authentication required', 'Enter your User ID and verification code.');
+        toast.info('Multi-factor authentication required', 'Enter your authenticator or recovery code.');
         return;
       }
       if (parsed.message.toLowerCase().includes('verify your email')) {
@@ -82,8 +90,8 @@ export function LoginPage() {
     setServerError(null);
     try {
       const response = useRecovery
-        ? await authApi.verifyRecoveryCode(mfaUserId.trim(), mfaCode.trim())
-        : await authApi.mfaChallenge(mfaUserId.trim(), mfaCode.trim());
+        ? await authApi.verifyRecoveryCode(mfaUserId.trim(), mfaCode.trim(), mfaChallengeToken || undefined)
+        : await authApi.mfaChallenge(mfaUserId.trim(), mfaCode.trim(), mfaChallengeToken || undefined);
       completeAuthSession(response, getValues('rememberMe') ?? true);
       toast.success('MFA verified', `Signed in as ${response.user.fullName}`);
       navigate(redirectTo, { replace: true });

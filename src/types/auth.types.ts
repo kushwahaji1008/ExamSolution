@@ -95,6 +95,7 @@ export interface LoginResponse {
   refreshToken: string;
   user: UserDto;
   requiresMfa: boolean;
+  mfaChallengeToken?: string;
 }
 
 export interface RefreshTokenRequest {

@@ -43,8 +43,18 @@ export interface Certificate {
   verificationCode: string;
 }
 
+export interface PublicCertificateVerification {
+  id: string;
+  resultId: string;
+  examId: string;
+  issuedAt: string;
+  certificateUrl: string;
+  verificationCode: string;
+  userId?: string;
+}
+
 export interface CertificateVerificationResponse {
   valid: boolean;
   message?: string;
-  certificate?: Certificate;
+  certificate?: PublicCertificateVerification;
 }

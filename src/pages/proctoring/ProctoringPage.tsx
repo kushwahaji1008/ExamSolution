@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { AlertTriangle, Ban, Camera, Eye, MessageSquareWarning } from 'lucide-react';
 import { examsApi } from '@/api/exams.api';
 import { proctoringApi } from '@/api/proctoring.api';
+import { resolvePlatformMediaUrl } from '@/components/media/ProtectedMediaViewer';
 import { useToast } from '@/context/ToastContext';
 import { useSignalR } from '@/hooks/useSignalR';
 import { queryKeys } from '@/lib/queryClient';
@@ -121,6 +122,15 @@ export function ProctoringPage() {
       connection.off('LiveFrame', onLiveFrame);
     };
   }, [connection, sessionsQuery]);
+
+  useEffect(() => {
+    if (!connection || hubStatus !== 'connected' || !selectedSession?.id) return;
+    const sessionId = selectedSession.id;
+    connection.invoke('MonitorStudent', sessionId).catch(() => undefined);
+    return () => {
+      connection.invoke('StopMonitoring', sessionId).catch(() => undefined);
+    };
+  }, [connection, hubStatus, selectedSession?.id]);
 
   const sendAlertToStudent = async (studentId: string) => {
     if (!connection || !alertMessage.trim()) return;
@@ -320,24 +330,35 @@ export function ProctoringPage() {
                   Recent Snapshots
                 </h4>
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                  {selectedSession.snapshots.slice(-6).map((snap) => (
-                    <div key={snap.id} className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800">
-                      <img
-                        src={
-                          snap.imageBase64.startsWith('data:')
-                            ? snap.imageBase64
-                            : `data:image/jpeg;base64,${snap.imageBase64}`
-                        }
-                        alt="Snapshot"
-                        className="h-24 w-full object-cover"
-                      />
-                      <div className="p-2 text-[11px]">
-                        <p className="font-medium">
-                          {snap.analysis?.faceDetected ? 'Face OK' : 'No face'}
-                        </p>
+                  {selectedSession.snapshots.slice(-6).map((snap) => {
+                    const snapSrc = snap.storageUrl
+                      ? resolvePlatformMediaUrl(snap.storageUrl)
+                      : snap.imageBase64
+                        ? snap.imageBase64.startsWith('data:')
+                          ? snap.imageBase64
+                          : `data:image/jpeg;base64,${snap.imageBase64}`
+                        : '';
+                    return (
+                      <div key={snap.id} className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800">
+                        {snapSrc ? (
+                          <img
+                            src={snapSrc}
+                            alt="Snapshot"
+                            className="h-24 w-full object-cover"
+                          />
+                        ) : (
+                          <div className="flex h-24 w-full items-center justify-center bg-slate-100 text-[11px] text-slate-400 dark:bg-slate-800">
+                            Offloaded snapshot
+                          </div>
+                        )}
+                        <div className="p-2 text-[11px]">
+                          <p className="font-medium">
+                            {snap.analysis?.faceDetected ? 'Face OK' : 'No face'}
+                          </p>
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             )}

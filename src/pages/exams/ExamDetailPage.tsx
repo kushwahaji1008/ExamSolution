@@ -157,7 +157,9 @@ export function ExamDetailPage() {
   const studentExamAttempts = (myAttemptsQuery.data ?? []).filter((a) => a.examId === exam.examId);
   const activeAttempt = studentExamAttempts.find((a) => a.status === AttemptStatus.InProgress);
   const totalQuestions =
-    exam.questionIds.length + exam.sections.reduce((sum, s) => sum + s.questionIds.length, 0);
+    exam.questionCount ??
+    (exam.questionIds?.length ?? 0) +
+      (exam.sections ?? []).reduce((sum, s) => sum + (s.questionCount ?? s.questionIds?.length ?? 0), 0);
 
   return (
     <div className="space-y-6">

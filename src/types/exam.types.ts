@@ -23,6 +23,7 @@ export interface ExamSection {
   description: string;
   orderIndex: number;
   questionIds: string[];
+  questionCount?: number;
 }
 
 export interface ExamSettings {
@@ -57,6 +58,7 @@ export interface Exam {
   createdAt: string;
   updatedAt?: string | null;
   questionIds: string[];
+  questionCount?: number;
   sections: ExamSection[];
   settings: ExamSettings;
   grading: ExamGrading;
@@ -240,6 +242,7 @@ export enum AttemptStatus {
   Expired = 5,
   Terminated = 6,
   Invalidated = 7,
+  Submitting = 8,
 }
 
 export enum EventType {
@@ -287,6 +290,9 @@ export interface ExamAttempt {
   studentId: string;
   studentName: string;
   startedAt: string;
+  expiresAt?: string | null;
+  baseDurationMinutes?: number;
+  allowedQuestionIds?: string[];
   submittedAt?: string | null;
   actualEndTime?: string | null;
   lastSyncedAt?: string | null;
@@ -313,6 +319,9 @@ export interface AttemptDto {
   studentId: string;
   studentName: string;
   startedAt: string;
+  expiresAt?: string | null;
+  baseDurationMinutes?: number;
+  allowedQuestionIds?: string[];
   submittedAt?: string | null;
   status: AttemptStatus;
   timeSpentMinutes: number;
@@ -330,4 +339,28 @@ export interface SubmitAnswerRequest {
   selectedOptions: string[];
   textAnswer?: string | null;
   codeAnswer?: string | null;
+  revision?: number;
+  clientRequestId?: string;
+}
+
+export interface SaveResponseResult {
+  success: boolean;
+  conflict: boolean;
+  idempotentReplay: boolean;
+  status: string;
+  message: string;
+  questionId: string;
+  revision: number;
+  savedAtUtc: string;
+  timeRemainingSeconds: number;
+}
+
+export interface AttemptTimerResponse {
+  attemptId: string;
+  timeRemainingSeconds: number;
+  extraTimeGrantedMinutes: number;
+  status: string;
+  serverUtcNow: string;
+  expiresAt?: string | null;
+  isExpired: boolean;
 }

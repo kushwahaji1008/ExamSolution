@@ -12,11 +12,10 @@ import {
   ShieldCheck,
   Star,
   StickyNote,
-  Upload,
 } from 'lucide-react';
-import { storageApi } from '@/api/storage.api';
 import { videosApi } from '@/api/videos.api';
 import { ProtectedVideoPlayer } from '@/components/media/ProtectedMediaViewer';
+import { isValidYouTubeUrl } from '@/lib/youtube';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 import { queryKeys } from '@/lib/queryClient';
@@ -56,8 +55,6 @@ export function VideoCoursePlayerPage() {
   const [lessonTitle, setLessonTitle] = useState('');
   const [lessonVideoUrl, setLessonVideoUrl] = useState('');
   const [lessonDuration, setLessonDuration] = useState(300);
-  const [uploadingVideo, setUploadingVideo] = useState(false);
-  const [videoUploadPct, setVideoUploadPct] = useState(0);
 
   const courseQuery = useQuery({
     queryKey: queryKeys.videos.course(courseId),
@@ -91,24 +88,6 @@ export function VideoCoursePlayerPage() {
     enabled: Boolean(activeLessonId) && lessonQuery.isSuccess,
     retry: false,
   });
-
-  const handleUploadLessonVideo = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setUploadingVideo(true);
-    setVideoUploadPct(0);
-    try {
-      const res = await storageApi.uploadCourseVideo(file, setVideoUploadPct);
-      setLessonVideoUrl(res.url);
-      toast.success('Video uploaded', res.message);
-    } catch (err) {
-      toast.error('Video upload failed', extractApiError(err).message);
-    } finally {
-      setUploadingVideo(false);
-      setVideoUploadPct(0);
-      e.target.value = '';
-    }
-  };
 
   const commentsQuery = useQuery({
     queryKey: queryKeys.videos.comments(activeLessonId),
@@ -538,7 +517,7 @@ export function VideoCoursePlayerPage() {
               Cancel
             </Button>
             <Button
-              disabled={!lessonTitle.trim()}
+              disabled={!lessonTitle.trim() || !isValidYouTubeUrl(lessonVideoUrl)}
               isLoading={createLessonMutation.isPending}
               onClick={() => createLessonMutation.mutate()}
             >
@@ -550,29 +529,15 @@ export function VideoCoursePlayerPage() {
         <div className="space-y-4">
           <Input label="Lesson Title" value={lessonTitle} onChange={(e) => setLessonTitle(e.target.value)} />
           <Input
-            label="Video URL (or upload MP4/WebM below)"
-            placeholder="Upload protected video below or paste URL..."
+            label="YouTube Video URL"
+            placeholder="https://www.youtube.com/watch?v=... or https://youtu.be/..."
             value={lessonVideoUrl}
             onChange={(e) => setLessonVideoUrl(e.target.value)}
+            error={lessonVideoUrl.trim() && !isValidYouTubeUrl(lessonVideoUrl) ? 'Enter a valid YouTube video URL' : undefined}
           />
-          <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-dashed border-slate-200 p-3 text-xs hover:border-indigo-400 dark:border-slate-700">
-            <span className="flex items-center gap-2 font-medium text-slate-600 dark:text-slate-300">
-              <Upload className="h-4 w-4 text-indigo-600" />
-              {uploadingVideo
-                ? `Uploading video... ${videoUploadPct}%`
-                : 'Upload Protected Video (.mp4, .webm, .mov, max 200MB)'}
-            </span>
-            <input
-              type="file"
-              accept=".mp4,.webm,.mov,.m4v,video/mp4,video/webm,video/quicktime"
-              onChange={handleUploadLessonVideo}
-              disabled={uploadingVideo}
-              className="sr-only"
-            />
-            <span className="rounded-lg bg-indigo-50 px-2.5 py-1 font-semibold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
-              Choose Video
-            </span>
-          </label>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+            Videos are embedded via YouTube only; self-hosted video uploads are disabled.
+          </p>
           <Input
             label="Duration (Seconds)"
             type="number"

@@ -70,7 +70,10 @@ export interface Violation {
 export interface Snapshot {
   id: string;
   timestamp: string;
-  imageBase64: string;
+  imageBase64?: string;
+  storageUrl?: string | null;
+  contentType?: string | null;
+  byteLength?: number;
   type: SnapshotType;
   analysis?: AIAnalysis | null;
 }
