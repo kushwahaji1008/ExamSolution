@@ -14,8 +14,6 @@ interface AttemptQuestionApiItem {
   questionText: string;
   type: QuestionType | string;
   options: QuestionOption[];
-  marks: number;
-  negativeMarks?: number | null;
   imageUrl?: string | null;
   codeSnippet?: string | null;
 }
@@ -56,7 +54,6 @@ export const attemptsApi = {
       questionText: q.questionText,
       type: normalizeQuestionType(q.type),
       options: q.options ?? [],
-      marks: q.marks,
       difficultyId: '',
       imageUrl: q.imageUrl ?? null,
       codeSnippet: q.codeSnippet ?? null,

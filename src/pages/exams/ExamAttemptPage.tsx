@@ -456,6 +456,14 @@ export function ExamAttemptPage() {
     );
   };
 
+  const currentSection = exam?.sections?.find(
+    (s) => currentQuestion && s.questionIds.includes(currentQuestion.id),
+  );
+  const currentQuestionMarks =
+    currentSection?.marksPerQuestion ?? exam?.defaultMarksPerQuestion ?? 1;
+  const currentQuestionNeg =
+    currentSection?.negativeMarksPerQuestion ?? exam?.defaultNegativeMarksPerQuestion ?? 0;
+
   return (
     <div className="space-y-4">
       {/* Top Assessment Bar */}
@@ -509,7 +517,7 @@ export function ExamAttemptPage() {
           <Card className="lg:col-span-3">
             <CardHeader
               title={`Question ${currentIdx + 1} of ${questions.length}`}
-              description={`${QuestionType[currentQuestion.type]} · ${currentQuestion.marks} marks`}
+              description={`${currentSection ? `${currentSection.title} · ` : ''}${QuestionType[currentQuestion.type]} · +${currentQuestionMarks} marks${currentQuestionNeg > 0 ? ` / -${currentQuestionNeg} wrong` : ''}`}
               action={
                 <Button
                   size="sm"

@@ -6,7 +6,7 @@ import { resultsApi } from '@/api/results.api';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 import { queryKeys } from '@/lib/queryClient';
-import { extractApiError, formatDate, isAdminRole, isStaffRole } from '@/lib/utils';
+import { extractApiError, formatDate, isStaffRole } from '@/lib/utils';
 import { ResultStatus, type QuestionGrade } from '@/types/result.types';
 import { PageHeader } from '@/components/layouts/PageHeader';
 import { Card, CardBody, CardHeader } from '@/components/ui/Card';
@@ -24,7 +24,6 @@ export function ResultDetailPage() {
   const queryClient = useQueryClient();
 
   const staff = isStaffRole(user?.role);
-  const admin = isAdminRole(user?.role);
 
   const [gradingTarget, setGradingTarget] = useState<QuestionGrade | null>(null);
   const [scoreInput, setScoreInput] = useState(0);
@@ -120,7 +119,7 @@ export function ResultDetailPage() {
                   Unpublish
                 </Button>
               )}
-              {admin && res.isPassed && (
+              {staff && res.isPassed && (
                 <Button size="sm" onClick={() => certMutation.mutate()} leftIcon={<Award className="h-3.5 w-3.5" />}>
                   Generate Certificate
                 </Button>
@@ -129,6 +128,14 @@ export function ResultDetailPage() {
           )
         }
       />
+
+      {res.isAwaitingAnswerKey && (
+        <div className="flex items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200">
+          <span>
+            <strong>Awaiting Answer Key:</strong> Final scores will compute automatically once the instructor uploads the exam&apos;s answer key.
+          </span>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
         <Card>
@@ -168,6 +175,43 @@ export function ResultDetailPage() {
         </Card>
       </div>
 
+      {(res.sectionBreakdown?.length ?? 0) > 0 && (
+        <Card>
+          <CardHeader title="Section-Wise Score Breakdown" />
+          <CardBody className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            {res.sectionBreakdown!.map((sec) => (
+              <div
+                key={sec.sectionId || sec.sectionTitle}
+                className="space-y-2.5 rounded-xl border border-slate-200 p-4 dark:border-slate-800"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <p className="font-bold text-slate-900 dark:text-white">{sec.sectionTitle}</p>
+                    <p className="text-xs text-slate-500">
+                      +{sec.marksPerQuestion} / correct · -{sec.negativeMarksPerQuestion} / wrong
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-base font-bold text-indigo-600 dark:text-indigo-400">
+                      {sec.totalScore} / {sec.maxScore}
+                    </p>
+                    <p className="text-xs text-slate-500">{sec.percentage.toFixed(1)}%</p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-2 text-xs">
+                  <Badge variant="success">Correct: {sec.correctCount}</Badge>
+                  <Badge variant="danger">Wrong: {sec.wrongCount}</Badge>
+                  <Badge variant="neutral">Unattempted: {sec.unattemptedCount}</Badge>
+                  {sec.negativeDeduction > 0 && (
+                    <Badge variant="warning">Penalty: -{sec.negativeDeduction}</Badge>
+                  )}
+                </div>
+              </div>
+            ))}
+          </CardBody>
+        </Card>
+      )}
+
       <Card>
         <CardHeader title="Question-by-Question Breakdown" />
         <CardBody className="divide-y divide-slate-100 p-0 dark:divide-slate-800">
@@ -180,9 +224,12 @@ export function ResultDetailPage() {
                 className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 text-sm"
               >
                 <div>
-                  <p className="font-mono font-semibold text-slate-900 dark:text-white">
-                    Question {q.questionId}
-                  </p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="font-mono font-semibold text-slate-900 dark:text-white">
+                      Question {q.questionId}
+                    </p>
+                    {q.sectionTitle && <Badge variant="neutral">{q.sectionTitle}</Badge>}
+                  </div>
                   <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
                     {q.needsManualGrading && <Badge variant="warning">Needs Manual Grading</Badge>}
                     {q.isCorrect && (

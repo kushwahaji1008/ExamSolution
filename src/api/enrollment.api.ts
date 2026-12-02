@@ -3,9 +3,21 @@ import type { Enrollment } from '@/types/course.types';
 import type { ExamEnrollment, ExamSeriesEnrollment } from '@/types/exam.types';
 import type { MessageResponse } from '@/types/common.types';
 
+export interface PurchaseableSeriesSummary {
+  seriesId: string;
+  title: string;
+  price: number;
+  discountPrice: number;
+  effectivePrice: number;
+  isPublished: boolean;
+}
+
 export interface ExamAccessStatus {
   hasAccess: boolean;
   isPurchased: boolean;
+  requiresCourseOrSeries: boolean;
+  courseId?: string;
+  containingSeries?: PurchaseableSeriesSummary[];
   price: number;
   discountPrice: number;
   effectivePrice: number;
@@ -24,11 +36,6 @@ export const enrollmentApi = {
 
   checkAccess: async (courseId: string): Promise<{ hasAccess: boolean }> => {
     const { data } = await apiClient.get<{ hasAccess: boolean }>(`/api/v1/Enrollment/check-access/${courseId}`);
-    return data;
-  },
-
-  buyExam: async (examId: string): Promise<MessageResponse> => {
-    const { data } = await apiClient.post<MessageResponse>('/api/v1/Enrollment/buy-exam', { examId });
     return data;
   },
 

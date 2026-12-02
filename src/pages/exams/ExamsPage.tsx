@@ -9,11 +9,15 @@ import {
   ClipboardCheck,
   Clock,
   Coins,
+  Edit3,
+  Globe,
   Layers,
   Plus,
   Search,
   Shield,
   Sparkles,
+  Trash2,
+  X,
 } from 'lucide-react';
 import { enrollmentApi } from '@/api/enrollment.api';
 import { examsApi } from '@/api/exams.api';
@@ -21,7 +25,7 @@ import { walletApi } from '@/api/wallet.api';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 import { queryKeys } from '@/lib/queryClient';
-import { extractApiError, formatCoins, formatDate, isStaffRole } from '@/lib/utils';
+import { extractApiError, formatCoins, formatDate, isAdminRole, isStaffRole } from '@/lib/utils';
 import { createExamSeriesSchema, type CreateExamSeriesFormValues } from '@/schemas/exam.schemas';
 import { ExamStatus, ExamType, type ExamDto, type ExamSeries } from '@/types/exam.types';
 import { PageHeader } from '@/components/layouts/PageHeader';
@@ -29,6 +33,7 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Select } from '@/components/ui/Select';
 import { Textarea } from '@/components/ui/Textarea';
+import { Checkbox } from '@/components/ui/Checkbox';
 import { Tabs } from '@/components/ui/Tabs';
 import { Card, CardBody } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
@@ -37,6 +42,8 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { CardGridSkeleton } from '@/components/ui/Skeleton';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorBanner } from '@/components/ui/ErrorBanner';
+import { ThumbnailImage } from '@/components/ui/ThumbnailImage';
+import { ThumbnailField } from '@/components/ui/ThumbnailField';
 import { AutoGenerateExamModal } from '@/components/exams/AutoGenerateExamModal';
 
 const examStatusBadge = (status: ExamStatus) => {
@@ -62,12 +69,15 @@ export function ExamsPage() {
   const toast = useToast();
   const queryClient = useQueryClient();
   const staff = isStaffRole(user?.role);
+  const admin = isAdminRole(user?.role);
 
   const [tab, setTab] = useState<'all' | 'active' | 'upcoming' | 'series'>('all');
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState('');
 
   const [seriesModalOpen, setSeriesModalOpen] = useState(false);
+  const [editingSeries, setEditingSeries] = useState<ExamSeries | null>(null);
+  const [seriesToDelete, setSeriesToDelete] = useState<ExamSeries | null>(null);
   const [autoCreateOpen, setAutoCreateOpen] = useState(false);
   const [linkExamModalSeriesId, setLinkExamModalSeriesId] = useState<string | null>(null);
   const [selectedExamToLink, setSelectedExamToLink] = useState('');
@@ -113,18 +123,92 @@ export function ExamsPage() {
 
   const seriesForm = useForm<CreateExamSeriesFormValues>({
     resolver: zodResolver(createExamSeriesSchema),
-    defaultValues: { title: '', description: '', price: 0 },
+    defaultValues: {
+      title: '',
+      description: '',
+      thumbnailUrl: '',
+      price: 0,
+      discountPrice: 0,
+      isPublished: true,
+    },
   });
 
-  const createSeriesMutation = useMutation({
-    mutationFn: examsApi.createSeries,
+  const openCreateSeriesModal = () => {
+    setEditingSeries(null);
+    seriesForm.reset({
+      title: '',
+      description: '',
+      thumbnailUrl: '',
+      price: 0,
+      discountPrice: 0,
+      isPublished: true,
+    });
+    setSeriesModalOpen(true);
+  };
+
+  const openEditSeriesModal = (series: ExamSeries) => {
+    setEditingSeries(series);
+    seriesForm.reset({
+      title: series.title,
+      description: series.description ?? '',
+      thumbnailUrl: series.thumbnailUrl ?? '',
+      price: series.price ?? 0,
+      discountPrice: series.discountPrice ?? 0,
+      isPublished: series.isPublished ?? false,
+    });
+    setSeriesModalOpen(true);
+  };
+
+  const saveSeriesMutation = useMutation({
+    mutationFn: async (vals: CreateExamSeriesFormValues) => {
+      if (editingSeries) {
+        return examsApi.updateSeries(editingSeries.seriesId, {
+          title: vals.title.trim(),
+          description: vals.description ?? '',
+          thumbnailUrl: vals.thumbnailUrl?.trim() ?? '',
+          price: vals.price,
+          discountPrice: vals.discountPrice ?? 0,
+          isPublished: vals.isPublished ?? false,
+          examIds: editingSeries.examIds,
+        });
+      }
+      return examsApi.createSeries({
+        title: vals.title.trim(),
+        description: vals.description ?? '',
+        thumbnailUrl: vals.thumbnailUrl?.trim() ?? '',
+        price: vals.price,
+        discountPrice: vals.discountPrice ?? 0,
+        isPublished: vals.isPublished ?? true,
+      });
+    },
     onSuccess: () => {
-      toast.success('Exam series created');
+      toast.success(editingSeries ? 'Exam series updated' : 'Exam series created');
       seriesForm.reset();
+      setEditingSeries(null);
       setSeriesModalOpen(false);
       queryClient.invalidateQueries({ queryKey: queryKeys.exams.series });
     },
-    onError: (err) => toast.error('Failed to create series', extractApiError(err).message),
+    onError: (err) => toast.error('Failed to save series', extractApiError(err).message),
+  });
+
+  const togglePublishSeriesMutation = useMutation({
+    mutationFn: ({ seriesId, publish }: { seriesId: string; publish: boolean }) =>
+      publish ? examsApi.publishSeries(seriesId) : examsApi.unpublishSeries(seriesId),
+    onSuccess: (_, vars) => {
+      toast.success(vars.publish ? 'Exam series published' : 'Exam series unpublished');
+      queryClient.invalidateQueries({ queryKey: queryKeys.exams.series });
+    },
+    onError: (err) => toast.error('Status update failed', extractApiError(err).message),
+  });
+
+  const deleteSeriesMutation = useMutation({
+    mutationFn: (seriesId: string) => examsApi.deleteSeries(seriesId),
+    onSuccess: () => {
+      toast.success('Exam series deleted');
+      setSeriesToDelete(null);
+      queryClient.invalidateQueries({ queryKey: queryKeys.exams.series });
+    },
+    onError: (err) => toast.error('Delete failed', extractApiError(err).message),
   });
 
   const addExamToSeriesMutation = useMutation({
@@ -137,6 +221,16 @@ export function ExamsPage() {
       queryClient.invalidateQueries({ queryKey: queryKeys.exams.series });
     },
     onError: (err) => toast.error('Could not add exam', extractApiError(err).message),
+  });
+
+  const removeExamFromSeriesMutation = useMutation({
+    mutationFn: ({ seriesId, examId }: { seriesId: string; examId: string }) =>
+      examsApi.removeExamFromSeries(seriesId, examId),
+    onSuccess: () => {
+      toast.success('Exam removed from series');
+      queryClient.invalidateQueries({ queryKey: queryKeys.exams.series });
+    },
+    onError: (err) => toast.error('Could not remove exam', extractApiError(err).message),
   });
 
   const buySeriesMutation = useMutation({
@@ -203,7 +297,7 @@ export function ExamsPage() {
             <>
               <Button
                 variant="outline"
-                onClick={() => setSeriesModalOpen(true)}
+                onClick={openCreateSeriesModal}
                 leftIcon={<Layers className="h-4 w-4" />}
               >
                 New Series
@@ -272,7 +366,7 @@ export function ExamsPage() {
             description="Group multiple exams into an Exam Series bundle."
             action={
               staff && (
-                <Button onClick={() => setSeriesModalOpen(true)} leftIcon={<Plus className="h-4 w-4" />}>
+                <Button onClick={openCreateSeriesModal} leftIcon={<Plus className="h-4 w-4" />}>
                   Create Exam Series
                 </Button>
               )
@@ -286,13 +380,22 @@ export function ExamsPage() {
                   ? series.discountPrice
                   : series.price;
               const isOwned = ownedSeriesIds.has(series.seriesId);
+              const canManageSeries = admin || (staff && series.createdBy === user?.userId);
               return (
-              <Card key={series.seriesId}>
-                <CardBody className="flex h-full flex-col justify-between">
+              <Card key={series.seriesId} className="overflow-hidden">
+                <div className="h-36 w-full overflow-hidden bg-slate-100 dark:bg-slate-800">
+                  <ThumbnailImage src={series.thumbnailUrl} alt={series.title} kind="series" />
+                </div>
+                <CardBody className="flex h-[calc(100%-9rem)] flex-col justify-between">
                   <div>
                     <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <Badge variant="info">{series.seriesId}</Badge>
+                        {staff && (
+                          <Badge variant={series.isPublished ? 'success' : 'warning'}>
+                            {series.isPublished ? 'Published' : 'Draft'}
+                          </Badge>
+                        )}
                         {isOwned && (
                           <Badge variant="success">
                             <CheckCircle2 className="h-3 w-3" />
@@ -316,29 +419,79 @@ export function ExamsPage() {
                         <span className="text-xs text-slate-400">No exams linked yet</span>
                       ) : (
                         series.examIds.map((exId) => (
-                          <Link key={exId} to={`/exams/${exId}`}>
-                            <Badge variant="primary" className="cursor-pointer hover:opacity-80">
-                              {exId}
-                            </Badge>
-                          </Link>
+                          <div key={exId} className="inline-flex items-center gap-0.5 rounded-full bg-indigo-50 pr-1 dark:bg-indigo-950/50">
+                            <Link to={`/exams/${exId}`}>
+                              <Badge variant="primary" className="cursor-pointer hover:opacity-80">
+                                {exId}
+                              </Badge>
+                            </Link>
+                            {canManageSeries && (
+                              <button
+                                type="button"
+                                title="Remove exam from series"
+                                onClick={() =>
+                                  removeExamFromSeriesMutation.mutate({
+                                    seriesId: series.seriesId,
+                                    examId: exId,
+                                  })
+                                }
+                                className="cursor-pointer rounded-full p-0.5 text-slate-400 hover:bg-rose-100 hover:text-rose-600 dark:hover:bg-rose-950"
+                              >
+                                <X className="h-3 w-3" />
+                              </button>
+                            )}
+                          </div>
                         ))
                       )}
                     </div>
                   </div>
 
-                  {staff ? (
-                    <div className="mt-5 border-t border-slate-100 pt-3 dark:border-slate-800">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="w-full"
-                        onClick={() => setLinkExamModalSeriesId(series.seriesId)}
-                        leftIcon={<Plus className="h-3.5 w-3.5" />}
-                      >
-                        Add Exam to Series
-                      </Button>
+                  {canManageSeries ? (
+                    <div className="mt-5 space-y-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+                      <div className="grid grid-cols-2 gap-2">
+                        <Button
+                          size="xs"
+                          variant="outline"
+                          onClick={() => openEditSeriesModal(series)}
+                          leftIcon={<Edit3 className="h-3.5 w-3.5" />}
+                        >
+                          Edit
+                        </Button>
+                        <Button
+                          size="xs"
+                          variant={series.isPublished ? 'outline' : 'success'}
+                          onClick={() =>
+                            togglePublishSeriesMutation.mutate({
+                              seriesId: series.seriesId,
+                              publish: !series.isPublished,
+                            })
+                          }
+                          leftIcon={<Globe className="h-3.5 w-3.5" />}
+                        >
+                          {series.isPublished ? 'Unpublish' : 'Publish'}
+                        </Button>
+                      </div>
+                      <div className="flex gap-2">
+                        <Button
+                          size="xs"
+                          variant="outline"
+                          className="flex-1"
+                          onClick={() => setLinkExamModalSeriesId(series.seriesId)}
+                          leftIcon={<Plus className="h-3.5 w-3.5" />}
+                        >
+                          Add Exam
+                        </Button>
+                        <Button
+                          size="xs"
+                          variant="danger"
+                          onClick={() => setSeriesToDelete(series)}
+                          aria-label="Delete series"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
                     </div>
-                  ) : !isOwned ? (
+                  ) : !staff && !isOwned ? (
                     <div className="mt-5 border-t border-slate-100 pt-3 dark:border-slate-800">
                       <Button
                         size="sm"
@@ -376,14 +529,13 @@ export function ExamsPage() {
       ) : (
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {activeList.map((exam) => {
-            const effectivePrice =
-              (exam.discountPrice ?? 0) > 0 && (exam.discountPrice ?? 0) < (exam.price ?? 0)
-                ? exam.discountPrice
-                : (exam.price ?? 0);
             const isOwned = ownedExamIds.has(exam.examId);
             return (
-            <Card key={exam.examId} className="flex flex-col justify-between transition-all hover:border-indigo-300 dark:hover:border-indigo-700">
-              <CardBody className="flex h-full flex-col justify-between">
+            <Card key={exam.examId} className="flex flex-col justify-between overflow-hidden transition-all hover:border-indigo-300 dark:hover:border-indigo-700">
+              <div className="h-36 w-full overflow-hidden bg-slate-100 dark:bg-slate-800">
+                <ThumbnailImage src={exam.thumbnailUrl} alt={exam.title} kind="exam" />
+              </div>
+              <CardBody className="flex flex-1 flex-col justify-between">
                 <div>
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5">
@@ -425,21 +577,17 @@ export function ExamsPage() {
                 </div>
 
                 <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-3 dark:border-slate-800">
-                  <div className="flex items-center gap-2 text-xs">
-                    <span className="inline-flex items-center gap-1 font-bold text-slate-900 dark:text-white">
-                      <Coins className="h-3.5 w-3.5 text-amber-500" />
-                      {formatCoins(effectivePrice)}
-                    </span>
-                    <span className="hidden items-center gap-1 text-slate-400 sm:inline-flex">
-                      ·
+                  <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                    <Badge variant="neutral">
+                      {exam.courseId ? `Course ${exam.courseId}` : 'Course / Series / Free'}
+                    </Badge>
+                    <span className="hidden items-center gap-1 sm:inline-flex">
                       <Calendar className="h-3 w-3" />
                       {exam.scheduledStartTime ? formatDate(exam.scheduledStartTime) : 'Unscheduled'}
                     </span>
                   </div>
                   <Link to={`/exams/${exam.examId}`}>
-                    <Button size="sm">
-                      {!staff && effectivePrice > 0 && !isOwned ? 'Unlock & Take' : 'Open Exam'}
-                    </Button>
+                    <Button size="sm">Open Exam</Button>
                   </Link>
                 </div>
               </CardBody>
@@ -449,30 +597,39 @@ export function ExamsPage() {
         </div>
       )}
 
-      {/* Create Series Modal */}
+      {/* Create / Edit Series Modal */}
       <Modal
         open={seriesModalOpen}
-        onClose={() => setSeriesModalOpen(false)}
-        title="Create Exam Series"
-        size="sm"
+        onClose={() => {
+          setSeriesModalOpen(false);
+          setEditingSeries(null);
+        }}
+        title={editingSeries ? `Edit Exam Series (${editingSeries.seriesId})` : 'Create Exam Series'}
+        size="md"
         footer={
           <>
-            <Button variant="outline" onClick={() => setSeriesModalOpen(false)}>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setSeriesModalOpen(false);
+                setEditingSeries(null);
+              }}
+            >
               Cancel
             </Button>
-            <Button type="submit" form="create-series-form" isLoading={createSeriesMutation.isPending}>
-              Create Series
+            <Button type="submit" form="create-series-form" isLoading={saveSeriesMutation.isPending}>
+              {editingSeries ? 'Save Changes' : 'Create Series'}
             </Button>
           </>
         }
       >
         <form
           id="create-series-form"
-          onSubmit={seriesForm.handleSubmit((vals) => createSeriesMutation.mutate(vals))}
+          onSubmit={seriesForm.handleSubmit((vals) => saveSeriesMutation.mutate(vals))}
           className="space-y-4"
         >
           <Input
-            label="Series Title"
+            label="Series Title*"
             placeholder="e.g. Full-Stack Certification Track"
             error={seriesForm.formState.errors.title?.message}
             {...seriesForm.register('title')}
@@ -482,13 +639,33 @@ export function ExamsPage() {
             placeholder="Describe what this exam bundle covers..."
             {...seriesForm.register('description')}
           />
-          <Input
-            label="Price (Coins, 0–1000)"
-            type="number"
-            min={0}
-            max={1000}
-            error={seriesForm.formState.errors.price?.message}
-            {...seriesForm.register('price')}
+          <ThumbnailField
+            label="Series Thumbnail (Optional — uses default image if omitted)"
+            kind="series"
+            value={seriesForm.watch('thumbnailUrl')}
+            onChange={(url) => seriesForm.setValue('thumbnailUrl', url, { shouldDirty: true })}
+          />
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Input
+              label="Price (Coins)"
+              type="number"
+              min={0}
+              max={1000000}
+              error={seriesForm.formState.errors.price?.message}
+              {...seriesForm.register('price')}
+            />
+            <Input
+              label="Discount Price (Optional)"
+              type="number"
+              min={0}
+              max={1000000}
+              error={seriesForm.formState.errors.discountPrice?.message}
+              {...seriesForm.register('discountPrice')}
+            />
+          </div>
+          <Checkbox
+            label="Publish Series (visible to students)"
+            {...seriesForm.register('isPublished')}
           />
         </form>
       </Modal>
@@ -550,6 +727,18 @@ export function ExamsPage() {
           confirmLabel={`Pay ${formatCoins(seriesToBuy.discountPrice > 0 && seriesToBuy.discountPrice < seriesToBuy.price ? seriesToBuy.discountPrice : seriesToBuy.price)}`}
           isLoading={buySeriesMutation.isPending}
           message={`Unlock "${seriesToBuy.title}" (${seriesToBuy.examIds.length} exam(s)) for ${formatCoins(seriesToBuy.discountPrice > 0 && seriesToBuy.discountPrice < seriesToBuy.price ? seriesToBuy.discountPrice : seriesToBuy.price)}. Your current wallet balance is ${walletQuery.data?.balance ?? 0} Coins.`}
+        />
+      )}
+
+      {seriesToDelete && (
+        <ConfirmDialog
+          open={Boolean(seriesToDelete)}
+          onClose={() => setSeriesToDelete(null)}
+          onConfirm={() => deleteSeriesMutation.mutate(seriesToDelete.seriesId)}
+          title="Delete Exam Series"
+          confirmLabel="Delete Series"
+          isLoading={deleteSeriesMutation.isPending}
+          message={`Permanently delete exam series "${seriesToDelete.title}" (${seriesToDelete.seriesId})? Individual exams inside it will not be deleted.`}
         />
       )}
     </div>

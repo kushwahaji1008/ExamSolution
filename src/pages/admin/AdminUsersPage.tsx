@@ -4,6 +4,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
   CheckCircle2,
+  Coins,
   Edit3,
   Lock,
   MailCheck,
@@ -16,10 +17,11 @@ import {
   Users,
 } from 'lucide-react';
 import { adminUsersApi } from '@/api/adminUsers.api';
+import { walletApi } from '@/api/wallet.api';
 import { useToast } from '@/context/ToastContext';
 import { useDebounce } from '@/hooks/useDebounce';
 import { queryKeys } from '@/lib/queryClient';
-import { extractApiError, formatDate, getRoleLabel } from '@/lib/utils';
+import { extractApiError, formatCoins, formatDate, getRoleLabel } from '@/lib/utils';
 import {
   createUserAdminSchema,
   updateUserAdminSchema,
@@ -58,6 +60,39 @@ export function AdminUsersPage() {
   const [editingUser, setEditingUser] = useState<UserDto | null>(null);
   const [inspectUser, setInspectUser] = useState<AdminUserDetail | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<UserDto | null>(null);
+  const [coinTarget, setCoinTarget] = useState<{ userId: string; fullName: string; email: string } | null>(null);
+  const [coinAmount, setCoinAmount] = useState('100');
+  const [coinReason, setCoinReason] = useState('');
+
+  const activeWalletUserId = coinTarget?.userId ?? inspectUser?.userId ?? '';
+  const targetWalletQuery = useQuery({
+    queryKey: ['wallet', 'admin-user', activeWalletUserId],
+    queryFn: () => walletApi.adminGetUserWallet(activeWalletUserId, 1, 10),
+    enabled: Boolean(activeWalletUserId),
+  });
+
+  const grantCoinsMutation = useMutation({
+    mutationFn: () => {
+      if (!coinTarget) throw new Error('No user selected');
+      return walletApi.adminCreditCoins({
+        userId: coinTarget.userId,
+        amount: Number(coinAmount),
+        reason: coinReason.trim() || 'Admin coin grant',
+      });
+    },
+    onSuccess: (res) => {
+      toast.success(
+        'Coins granted',
+        `Credited ${res.creditedAmount} coin(s) to ${res.userId}. New balance: ${formatCoins(res.balance)}.`,
+      );
+      setCoinAmount('100');
+      setCoinReason('');
+      queryClient.invalidateQueries({ queryKey: ['wallet'] });
+      targetWalletQuery.refetch();
+      setCoinTarget(null);
+    },
+    onError: (err) => toast.error('Could not credit coins', extractApiError(err).message),
+  });
 
   const filterParams = {
     page,
@@ -209,6 +244,18 @@ export function AdminUsersPage() {
       className: 'text-right',
       render: (u) => (
         <div className="flex justify-end gap-1.5">
+          <Button
+            size="xs"
+            variant="secondary"
+            onClick={() => {
+              setCoinTarget({ userId: u.userId, fullName: u.fullName, email: u.email });
+              setCoinAmount('100');
+              setCoinReason('');
+            }}
+            leftIcon={<Coins className="h-3.5 w-3.5" />}
+          >
+            Give Coins
+          </Button>
           <Button size="xs" variant="outline" onClick={() => openInspector(u.userId)}>
             Manage
           </Button>
@@ -578,6 +625,22 @@ export function AdminUsersPage() {
               </Button>
               <Button
                 size="sm"
+                variant="secondary"
+                onClick={() => {
+                  setCoinTarget({
+                    userId: inspectUser.userId,
+                    fullName: inspectUser.fullName,
+                    email: inspectUser.email,
+                  });
+                  setCoinAmount('100');
+                  setCoinReason('');
+                }}
+                leftIcon={<Coins className="h-4 w-4" />}
+              >
+                Give Coins ({targetWalletQuery.data ? formatCoins(targetWalletQuery.data.balance) : 'Wallet'})
+              </Button>
+              <Button
+                size="sm"
                 variant="danger"
                 onClick={() =>
                   runUserAction('Force Password Reset', () =>
@@ -590,6 +653,76 @@ export function AdminUsersPage() {
             </div>
           </div>
         )}
+      </Modal>
+
+      {/* Give Coins Modal */}
+      <Modal
+        open={Boolean(coinTarget)}
+        onClose={() => setCoinTarget(null)}
+        title={`Give Coins to ${coinTarget?.fullName ?? ''}`}
+        description={coinTarget ? `${coinTarget.email} · User ID: ${coinTarget.userId}` : undefined}
+        size="sm"
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setCoinTarget(null)}>
+              Cancel
+            </Button>
+            <Button
+              disabled={!coinTarget || !(Number(coinAmount) >= 1) || grantCoinsMutation.isPending}
+              isLoading={grantCoinsMutation.isPending}
+              onClick={() => grantCoinsMutation.mutate()}
+              leftIcon={<Coins className="h-4 w-4" />}
+            >
+              Credit Coins
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <div className="flex items-center justify-between rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 text-xs dark:border-amber-800/50 dark:bg-amber-950/30">
+            <span className="font-medium text-amber-900 dark:text-amber-200">Current Wallet Balance</span>
+            <span className="font-bold text-amber-900 dark:text-amber-100">
+              {targetWalletQuery.isLoading
+                ? 'Loading...'
+                : formatCoins(targetWalletQuery.data?.balance ?? 0)}
+            </span>
+          </div>
+
+          <Input
+            label="Coins to Credit*"
+            type="number"
+            min={1}
+            max={1000000}
+            step="1"
+            value={coinAmount}
+            onChange={(e) => setCoinAmount(e.target.value)}
+          />
+
+          <Input
+            label="Reason / Note"
+            placeholder="e.g. Scholarship bonus, event reward, manual adjustment"
+            value={coinReason}
+            onChange={(e) => setCoinReason(e.target.value)}
+          />
+
+          {targetWalletQuery.data && targetWalletQuery.data.transactions.length > 0 && (
+            <div className="space-y-1.5 border-t border-slate-100 pt-3 dark:border-slate-800">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                Recent Wallet Activity
+              </p>
+              <div className="max-h-32 space-y-1 overflow-y-auto text-xs">
+                {targetWalletQuery.data.transactions.slice(0, 5).map((tx) => (
+                  <div key={tx.id} className="flex items-center justify-between gap-2 text-slate-600 dark:text-slate-300">
+                    <span className="truncate">{tx.description}</span>
+                    <span className={tx.type === 'CREDIT' ? 'font-bold text-emerald-600' : 'font-bold text-rose-600'}>
+                      {tx.type === 'CREDIT' ? '+' : '-'}{tx.amount}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
       </Modal>
 
       <ConfirmDialog

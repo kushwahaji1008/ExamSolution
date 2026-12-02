@@ -8,7 +8,16 @@ export const storageApi = {
     const { data } = await apiClient.post<{ url: string; message: string }>(
       '/api/v1/Files/upload-profile-image',
       formData,
-      { headers: { 'Content-Type': 'multipart/form-data' } },
+    );
+    return data;
+  },
+
+  uploadThumbnail: async (file: File): Promise<{ url: string; message: string }> => {
+    const formData = new FormData();
+    formData.append('file', file);
+    const { data } = await apiClient.post<{ url: string; message: string }>(
+      '/api/v1/Files/upload-thumbnail',
+      formData,
     );
     return data;
   },

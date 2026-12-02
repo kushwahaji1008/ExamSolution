@@ -4,8 +4,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   CheckCircle2,
   Clock,
-  Coins,
   Edit3,
+  KeyRound,
+  Layers,
   Lock,
   Play,
   Shield,
@@ -15,7 +16,6 @@ import {
 import { attemptsApi } from '@/api/attempts.api';
 import { enrollmentApi } from '@/api/enrollment.api';
 import { examsApi } from '@/api/exams.api';
-import { walletApi } from '@/api/wallet.api';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 import { queryKeys } from '@/lib/queryClient';
@@ -30,6 +30,8 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { ErrorBanner } from '@/components/ui/ErrorBanner';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { ThumbnailImage } from '@/components/ui/ThumbnailImage';
+import { ExamAnswerKeyModal } from '@/components/exams/ExamAnswerKeyModal';
 
 export function ExamDetailPage() {
   const { examId = '' } = useParams<{ examId: string }>();
@@ -41,7 +43,7 @@ export function ExamDetailPage() {
   const staff = isStaffRole(user?.role);
   const isStudent = user?.role === UserRole.Student;
   const [deleteOpen, setDeleteOpen] = useState(false);
-  const [buyConfirmOpen, setBuyConfirmOpen] = useState(false);
+  const [answerKeyModalOpen, setAnswerKeyModalOpen] = useState(false);
 
   const examQuery = useQuery({
     queryKey: queryKeys.exams.detail(examId),
@@ -55,12 +57,6 @@ export function ExamDetailPage() {
     enabled: Boolean(examId) && isStudent,
   });
 
-  const walletQuery = useQuery({
-    queryKey: queryKeys.wallet.balance,
-    queryFn: walletApi.getBalance,
-    enabled: isStudent,
-  });
-
   const examAttemptsQuery = useQuery({
     queryKey: queryKeys.exams.attempts(examId),
     queryFn: () => attemptsApi.getExamAttempts(examId),
@@ -71,19 +67,6 @@ export function ExamDetailPage() {
     queryKey: queryKeys.exams.userAttempts(user?.userId ?? ''),
     queryFn: () => attemptsApi.getUserAttempts(user!.userId),
     enabled: Boolean(user?.userId) && isStudent,
-  });
-
-  const buyExamMutation = useMutation({
-    mutationFn: () => enrollmentApi.buyExam(examId),
-    onSuccess: (res) => {
-      toast.success('Exam unlocked!', res.message);
-      setBuyConfirmOpen(false);
-      queryClient.invalidateQueries({ queryKey: ['wallet'] });
-      queryClient.invalidateQueries({ queryKey: queryKeys.exams.access(examId) });
-      queryClient.invalidateQueries({ queryKey: queryKeys.exams.myPurchases });
-      queryClient.invalidateQueries({ queryKey: queryKeys.exams.detail(examId) });
-    },
-    onError: (err) => toast.error('Purchase failed', extractApiError(err).message),
   });
 
   const startAttemptMutation = useMutation({
@@ -146,16 +129,12 @@ export function ExamDetailPage() {
   }
 
   const exam = examQuery.data;
-  const effectivePrice =
-    (exam.discountPrice ?? 0) > 0 && (exam.discountPrice ?? 0) < (exam.price ?? 0)
-      ? exam.discountPrice!
-      : (exam.price ?? 0);
-  const hasExamAccess =
-    !isStudent || effectivePrice <= 0 || Boolean(examAccessQuery.data?.hasAccess);
-  const walletBalance = walletQuery.data?.balance ?? 0;
+  const accessDetail = examAccessQuery.data;
+  const hasExamAccess = !isStudent || (accessDetail ? accessDetail.hasAccess : true);
 
   const studentExamAttempts = (myAttemptsQuery.data ?? []).filter((a) => a.examId === exam.examId);
   const activeAttempt = studentExamAttempts.find((a) => a.status === AttemptStatus.InProgress);
+  const hasCompletedAttempt = studentExamAttempts.some((a) => a.status !== AttemptStatus.InProgress);
   const totalQuestions =
     exam.questionCount ??
     (exam.questionIds?.length ?? 0) +
@@ -170,28 +149,50 @@ export function ExamDetailPage() {
         actions={
           <>
             {isStudent &&
-              (hasExamAccess ? (
+              (activeAttempt ? (
                 <Button
-                  onClick={() =>
-                    activeAttempt
-                      ? navigate(`/exam-attempt/${activeAttempt.id}`)
-                      : startAttemptMutation.mutate()
-                  }
+                  onClick={() => navigate(`/exam-attempt/${activeAttempt.id}`)}
+                  leftIcon={<Play className="h-4 w-4" />}
+                >
+                  Resume Attempt
+                </Button>
+              ) : hasCompletedAttempt ? (
+                <Link to="/results">
+                  <Button variant="outline" leftIcon={<CheckCircle2 className="h-4 w-4" />}>
+                    Attempt Used · View Results
+                  </Button>
+                </Link>
+              ) : hasExamAccess ? (
+                <Button
+                  onClick={() => startAttemptMutation.mutate()}
                   isLoading={startAttemptMutation.isPending}
                   leftIcon={<Play className="h-4 w-4" />}
                 >
-                  {activeAttempt ? 'Resume Attempt' : 'Start Exam'}
+                  Start Exam (1 Attempt)
                 </Button>
+              ) : accessDetail?.courseId ? (
+                <Link to={`/courses/${accessDetail.courseId}`}>
+                  <Button leftIcon={<Lock className="h-4 w-4" />}>
+                    Enroll in Course to Unlock
+                  </Button>
+                </Link>
               ) : (
-                <Button
-                  onClick={() => setBuyConfirmOpen(true)}
-                  leftIcon={<Coins className="h-4 w-4" />}
-                >
-                  Unlock Exam ({formatCoins(effectivePrice)})
-                </Button>
+                <Link to="/exams">
+                  <Button leftIcon={<Layers className="h-4 w-4" />}>
+                    View Exam Series to Unlock
+                  </Button>
+                </Link>
               ))}
             {staff && (
               <>
+                <Button
+                  variant={exam.hasAnswerKey ? 'outline' : 'secondary'}
+                  size="sm"
+                  onClick={() => setAnswerKeyModalOpen(true)}
+                  leftIcon={<KeyRound className="h-4 w-4" />}
+                >
+                  {exam.hasAnswerKey ? 'Answer Key & Evaluate' : 'Upload Answer Key'}
+                </Button>
                 {exam.status !== ExamStatus.Active && (
                   <Button
                     variant="success"
@@ -234,6 +235,38 @@ export function ExamDetailPage() {
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
+          <div className="h-48 overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 shadow-xs sm:h-56 dark:border-slate-800 dark:bg-slate-900">
+            <ThumbnailImage src={exam.thumbnailUrl} alt={exam.title} kind="exam" />
+          </div>
+
+          {isStudent && !hasExamAccess && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200">
+              <div className="space-y-1">
+                <p className="font-bold">Included in Course / Exam Series</p>
+                <p className="text-xs">
+                  {accessDetail?.courseId
+                    ? `Enroll in course ${accessDetail.courseId} or unlock a containing Exam Series to take this exam.`
+                    : 'Purchase an Exam Series containing this exam to unlock access.'}
+                </p>
+                {accessDetail?.containingSeries && accessDetail.containingSeries.length > 0 && (
+                  <p className="text-xs font-medium">
+                    Series: {accessDetail.containingSeries.map((s) => `${s.title} (${formatCoins(s.effectivePrice)})`).join(', ')}
+                  </p>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {accessDetail?.courseId && (
+                  <Link to={`/courses/${accessDetail.courseId}`}>
+                    <Button size="sm">Open Linked Course</Button>
+                  </Link>
+                )}
+                <Link to="/exams">
+                  <Button size="sm" variant="outline">Browse Series</Button>
+                </Link>
+              </div>
+            </div>
+          )}
+
           <Card>
             <CardHeader title="Instructions & Overview" />
             <CardBody className="space-y-4">
@@ -277,6 +310,37 @@ export function ExamDetailPage() {
                   </p>
                 </div>
               </div>
+              {(exam.sections?.length ?? 0) > 0 && (
+                <div className="space-y-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    Section-wise Marking Scheme
+                  </p>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    {exam.sections.map((sec) => {
+                      const mpq = sec.marksPerQuestion ?? exam.defaultMarksPerQuestion ?? 1;
+                      const neg = sec.negativeMarksPerQuestion ?? exam.defaultNegativeMarksPerQuestion ?? 0;
+                      const count = sec.questionCount ?? sec.questionIds?.length ?? 0;
+                      return (
+                        <div
+                          key={sec.id}
+                          className="flex items-center justify-between rounded-xl border border-slate-200 px-3 py-2 text-xs dark:border-slate-800"
+                        >
+                          <div>
+                            <p className="font-semibold text-slate-900 dark:text-white">{sec.title}</p>
+                            <p className="text-slate-500">{count} question(s)</p>
+                          </div>
+                          <div className="text-right">
+                            <p className="font-bold text-emerald-700 dark:text-emerald-400">+{mpq} / Q</p>
+                            <p className="text-[11px] text-rose-600 dark:text-rose-400">
+                              {neg > 0 ? `-${neg} wrong` : 'No negative'}
+                            </p>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </CardBody>
           </Card>
 
@@ -358,29 +422,33 @@ export function ExamDetailPage() {
                 <span className="font-medium">{ExamType[exam.type]}</span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-slate-500">Exam Fee</span>
-                <span className="inline-flex items-center gap-1.5 font-semibold">
-                  <Coins className="h-3.5 w-3.5 text-amber-500" />
-                  {formatCoins(effectivePrice)}
-                  {effectivePrice > 0 && effectivePrice < (exam.price ?? 0) && (
-                    <span className="text-xs font-normal text-slate-400 line-through">
-                      {exam.price}
-                    </span>
-                  )}
+                <span className="text-slate-500">Attempts Policy</span>
+                <Badge variant="neutral">Single Attempt Only</Badge>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-slate-500">Access Model</span>
+                <span className="font-medium">
+                  {exam.courseId ? `Course (${exam.courseId})` : 'Free / Exam Series'}
                 </span>
               </div>
-              {isStudent && effectivePrice > 0 && (
+              <div className="flex items-center justify-between">
+                <span className="text-slate-500">Answer Key</span>
+                <Badge variant={exam.hasAnswerKey ? 'success' : 'warning'}>
+                  {exam.hasAnswerKey ? 'Uploaded' : 'Post-Exam Upload'}
+                </Badge>
+              </div>
+              {isStudent && accessDetail && (
                 <div className="flex items-center justify-between">
                   <span className="text-slate-500">Access Status</span>
                   {hasExamAccess ? (
                     <Badge variant="success">
                       <CheckCircle2 className="h-3 w-3" />
-                      Purchased
+                      Unlocked
                     </Badge>
                   ) : (
                     <Badge variant="warning">
                       <Lock className="h-3 w-3" />
-                      Locked ({formatCoins(effectivePrice)})
+                      Enroll in Course / Series
                     </Badge>
                   )}
                 </div>
@@ -408,19 +476,11 @@ export function ExamDetailPage() {
         </div>
       </div>
 
-      <ConfirmDialog
-        open={buyConfirmOpen}
-        onClose={() => setBuyConfirmOpen(false)}
-        onConfirm={() => buyExamMutation.mutate()}
-        variant="primary"
-        title="Unlock Paid Exam"
-        confirmLabel={`Pay ${formatCoins(effectivePrice)}`}
-        isLoading={buyExamMutation.isPending}
-        message={
-          walletBalance < effectivePrice
-            ? `Unlocking "${exam.title}" costs ${formatCoins(effectivePrice)}, and your current balance is ${walletBalance} Coins. Earn +100 coins per verified friend referral from your Wallet page!`
-            : `Unlock "${exam.title}" permanently for ${formatCoins(effectivePrice)} from your wallet (${walletBalance} Coins available · ${walletBalance - effectivePrice} Coins remaining).`
-        }
+      <ExamAnswerKeyModal
+        open={answerKeyModalOpen}
+        onClose={() => setAnswerKeyModalOpen(false)}
+        examId={exam.examId}
+        examTitle={exam.title}
       />
 
       <ConfirmDialog

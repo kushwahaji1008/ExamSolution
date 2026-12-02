@@ -22,6 +22,8 @@ interface RuleDraft {
   topic: string;
   difficulty: string;
   count: number;
+  marksPerQuestion: number;
+  negativeMarksPerQuestion: number;
 }
 
 interface AutoGenerateExamModalProps {
@@ -40,6 +42,8 @@ const createEmptyRule = (index: number): RuleDraft => ({
   topic: '',
   difficulty: '',
   count: 5,
+  marksPerQuestion: 1,
+  negativeMarksPerQuestion: 0,
 });
 
 export function AutoGenerateExamModal({
@@ -56,7 +60,6 @@ export function AutoGenerateExamModal({
   const [durationMinutes, setDurationMinutes] = useState(60);
   const [examType, setExamType] = useState<ExamType>(ExamType.MCQ);
   const [status, setStatus] = useState<ExamStatus>(ExamStatus.Active);
-  const [price, setPrice] = useState(0);
   const [onlyPublished, setOnlyPublished] = useState(false);
   const [allowPartial, setAllowPartial] = useState(false);
   const [rules, setRules] = useState<RuleDraft[]>(() => [createEmptyRule(0)]);
@@ -120,6 +123,8 @@ export function AutoGenerateExamModal({
         topic: r.topic || undefined,
         difficulty: r.difficulty || undefined,
         count: Math.max(1, Number(r.count) || 1),
+        marksPerQuestion: Math.max(0.01, Number(r.marksPerQuestion) || 1),
+        negativeMarksPerQuestion: Math.max(0, Number(r.negativeMarksPerQuestion) || 0),
       }));
 
       if (mode === 'create-exam') {
@@ -130,7 +135,6 @@ export function AutoGenerateExamModal({
             durationMinutes: Math.max(1, Number(durationMinutes) || 60),
             type: examType,
             status,
-            price: Math.max(0, Number(price) || 0),
             onlyPublished,
             allowPartial,
             rules: cleanedRules,
@@ -251,13 +255,6 @@ export function AutoGenerateExamModal({
                 ]}
               />
             </div>
-            <Input
-              label="Exam Price (Coins, 0 = Free)"
-              type="number"
-              min={0}
-              value={price}
-              onChange={(e) => setPrice(Math.max(0, Number(e.target.value) || 0))}
-            />
           </div>
         )}
 
@@ -402,6 +399,24 @@ export function AutoGenerateExamModal({
                     max={500}
                     value={rule.count}
                     onChange={(e) => updateRule(rule.id, { count: Number(e.target.value) })}
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-3 sm:max-w-xs">
+                  <Input
+                    label="Marks / Question"
+                    type="number"
+                    step="0.25"
+                    min={0.01}
+                    value={rule.marksPerQuestion}
+                    onChange={(e) => updateRule(rule.id, { marksPerQuestion: Number(e.target.value) })}
+                  />
+                  <Input
+                    label="Neg. Marks / Wrong"
+                    type="number"
+                    step="0.25"
+                    min={0}
+                    value={rule.negativeMarksPerQuestion}
+                    onChange={(e) => updateRule(rule.id, { negativeMarksPerQuestion: Number(e.target.value) })}
                   />
                 </div>
               </div>

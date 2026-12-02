@@ -50,6 +50,8 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { ErrorBanner } from '@/components/ui/ErrorBanner';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ProtectedMediaViewerModal } from '@/components/media/ProtectedMediaViewer';
+import { ThumbnailImage } from '@/components/ui/ThumbnailImage';
+import { ThumbnailField } from '@/components/ui/ThumbnailField';
 
 const curriculumTypeLabels: Record<CurriculumType, string> = {
   [CurriculumType.Video]: 'Video',
@@ -81,6 +83,7 @@ export function CourseDetailPage() {
   // Edit course local form
   const [editTitle, setEditTitle] = useState('');
   const [editDesc, setEditDesc] = useState('');
+  const [editThumbnailUrl, setEditThumbnailUrl] = useState('');
   const [editPrice, setEditPrice] = useState(0);
   const [editLevel, setEditLevel] = useState<CourseLevel>(CourseLevel.Beginner);
 
@@ -157,6 +160,7 @@ export function CourseDetailPage() {
       coursesApi.patch(courseId, {
         Title: editTitle,
         Description: editDesc,
+        ThumbnailUrl: editThumbnailUrl.trim(),
         CoursePrice: Number(editPrice),
         Level: editLevel,
       }),
@@ -306,6 +310,7 @@ export function CourseDetailPage() {
   const openEditModal = () => {
     setEditTitle(course.title);
     setEditDesc(course.description);
+    setEditThumbnailUrl(course.thumbnailUrl ?? '');
     setEditPrice(course.coursePrice);
     setEditLevel(course.level);
     setEditCourseOpen(true);
@@ -371,6 +376,10 @@ export function CourseDetailPage() {
           </>
         }
       />
+
+      <div className="h-48 overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 shadow-xs sm:h-56 dark:border-slate-800 dark:bg-slate-900">
+        <ThumbnailImage src={course.thumbnailUrl} alt={course.title} kind="course" />
+      </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         {/* Curriculum Sections */}
@@ -668,6 +677,12 @@ export function CourseDetailPage() {
             value={editDesc}
             onChange={(e) => setEditDesc(e.target.value)}
             rows={3}
+          />
+          <ThumbnailField
+            label="Course Thumbnail"
+            kind="course"
+            value={editThumbnailUrl}
+            onChange={setEditThumbnailUrl}
           />
           <div className="grid grid-cols-2 gap-4">
             <Input

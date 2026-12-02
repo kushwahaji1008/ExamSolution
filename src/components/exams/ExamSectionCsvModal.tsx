@@ -248,8 +248,8 @@ export function ExamSectionCsvModal({
               <p><span className="font-mono font-semibold text-indigo-600 dark:text-indigo-400">QuestionText*</span> — Prompt text (required)</p>
               <p><span className="font-mono font-semibold">Type</span> — MCQ, MultipleCorrect, TrueFalse, Subjective, LongAnswer, CodeEvaluation, FillInTheBlanks</p>
               <p><span className="font-mono font-semibold">OptionA .. OptionF</span> — Answer choices</p>
-              <p><span className="font-mono font-semibold">CorrectAnswer / CorrectOptions</span> — A–F, exact option text, True/False, or <code className="font-mono">A|C</code></p>
-              <p><span className="font-mono font-semibold">Marks / NegativeMarks / Difficulty</span> — Scoring &amp; Easy/Medium/Hard/Expert</p>
+              <p><span className="font-mono font-semibold">Difficulty</span> — Easy / Medium / Hard / Expert</p>
+              <p><span className="font-mono font-semibold">Section Scoring &amp; Answer Key</span> — Defined per Exam Section; Answer Key uploaded after exam</p>
             </div>
           </div>
         )}
@@ -392,7 +392,7 @@ export function ExamSectionCsvModal({
                   >
                     <span className="font-semibold text-slate-900 dark:text-white">{sec.sectionTitle}:</span>{' '}
                     <span className="text-indigo-600 dark:text-indigo-400">
-                      {sec.questionCount} Qs ({sec.totalMarks} marks)
+                      {sec.questionCount} Qs
                     </span>
                   </div>
                 ))}

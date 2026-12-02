@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react';
+import { resolvePlatformMediaUrl } from '@/components/media/ProtectedMediaViewer';
 import { cn } from '@/lib/utils';
 
 export function Avatar({
@@ -9,6 +11,12 @@ export function Avatar({
   src?: string | null;
   size?: 'sm' | 'md' | 'lg';
 }) {
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [src]);
+
   const sizeClass =
     size === 'sm' ? 'h-8 w-8 text-xs' : size === 'lg' ? 'h-14 w-14 text-lg' : 'h-9 w-9 text-xs';
 
@@ -19,11 +27,19 @@ export function Avatar({
     .map((p) => p[0]?.toUpperCase() ?? '')
     .join('');
 
-  if (src) {
+  const trimmed = src?.trim();
+  const resolvedSrc = trimmed
+    ? /^(data:|blob:)/i.test(trimmed)
+      ? trimmed
+      : resolvePlatformMediaUrl(trimmed)
+    : '';
+
+  if (resolvedSrc && !failed) {
     return (
       <img
-        src={src}
+        src={resolvedSrc}
         alt={name}
+        onError={() => setFailed(true)}
         className={cn('rounded-full object-cover ring-1 ring-slate-200 dark:ring-slate-700', sizeClass)}
       />
     );

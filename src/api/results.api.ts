@@ -17,6 +17,22 @@ export const resultsApi = {
     return data;
   },
 
+  getBreakdown: async (resultId: string): Promise<{
+    resultId: string;
+    totalScore: number;
+    maxScore: number;
+    percentage: number;
+    totalQuestions: number;
+    correctCount: number;
+    incorrectCount: number;
+    pendingManualCount: number;
+    sections?: import('@/types/result.types').SectionGrade[];
+    questions: QuestionGrade[];
+  }> => {
+    const { data } = await apiClient.get(`/api/v1/results/${resultId}/breakdown`);
+    return data;
+  },
+
   calculate: async (resultId: string): Promise<{ success: boolean }> => {
     const { data } = await apiClient.post<{ success: boolean }>(`/api/v1/results/${resultId}/calculate`);
     return data;

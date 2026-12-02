@@ -1,12 +1,22 @@
-import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import * as pdfjsLib from 'pdfjs-dist';
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import {
   AlertCircle,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
+  FileText,
   Lock,
+  Maximize2,
+  Minimize2,
+  PanelLeft,
+  RotateCw,
+  ScrollText,
+  Search,
   ShieldCheck,
+  X,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
@@ -45,27 +55,201 @@ interface ProtectedPdfCanvasViewerProps {
   watermarkText?: string;
 }
 
+type ZoomMode = 'fit-width' | 'fit-page' | number;
+
+function PdfPageCanvas({
+  pdfDoc,
+  pageNumber,
+  scale,
+  rotation,
+  watermarkText,
+  scrollRoot,
+  eager = false,
+  onRegisterEl,
+}: {
+  pdfDoc: pdfjsLib.PDFDocumentProxy;
+  pageNumber: number;
+  scale: number;
+  rotation: number;
+  watermarkText?: string;
+  scrollRoot: HTMLElement | null;
+  eager?: boolean;
+  onRegisterEl?: (pageNum: number, el: HTMLDivElement | null) => void;
+}) {
+  const wrapperRef = useRef<HTMLDivElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [inView, setInView] = useState(eager);
+  const [dims, setDims] = useState<{ width: number; height: number } | null>(null);
+
+  useEffect(() => {
+    if (eager) {
+      setInView(true);
+      return;
+    }
+    const el = wrapperRef.current;
+    if (!el) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setInView(true);
+        }
+      },
+      { root: scrollRoot, rootMargin: '500px 0px' },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [eager, scrollRoot]);
+
+  useEffect(() => {
+    let cancelled = false;
+    let renderTask: pdfjsLib.RenderTask | null = null;
+
+    const renderPage = async () => {
+      try {
+        const page = await pdfDoc.getPage(pageNumber);
+        if (cancelled) return;
+        const viewport = page.getViewport({ scale, rotation });
+        const width = Math.floor(viewport.width);
+        const height = Math.floor(viewport.height);
+        setDims({ width, height });
+
+        if (!inView || !canvasRef.current) return;
+
+        const canvas = canvasRef.current;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        canvas.style.width = `${width}px`;
+        canvas.style.height = `${height}px`;
+
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        renderTask = page.render({ canvasContext: ctx, viewport, canvas });
+        await renderTask.promise;
+      } catch (err) {
+        if ((err as { name?: string })?.name === 'RenderingCancelledException') return;
+      }
+    };
+
+    void renderPage();
+    return () => {
+      cancelled = true;
+      renderTask?.cancel();
+    };
+  }, [pdfDoc, pageNumber, scale, rotation, inView]);
+
+  return (
+    <div
+      ref={(el) => {
+        wrapperRef.current = el;
+        onRegisterEl?.(pageNumber, el);
+      }}
+      data-page-number={pageNumber}
+      style={dims ? { minWidth: `${dims.width}px`, minHeight: `${dims.height}px` } : undefined}
+      className="relative inline-flex items-center justify-center rounded-md bg-white shadow-lg ring-1 ring-slate-300/70 dark:ring-slate-700"
+    >
+      <canvas ref={canvasRef} className="block rounded-md bg-white" />
+      {watermarkText && (
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden">
+          <div className="-rotate-25 select-none text-center text-xs font-semibold tracking-widest text-slate-900/15 uppercase sm:text-sm">
+            {watermarkText} · PLATFORM ONLY
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function ProtectedPdfCanvasViewer({
   streamUrl,
   watermarkText,
 }: ProtectedPdfCanvasViewerProps) {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const viewerContainerRef = useRef<HTMLDivElement | null>(null);
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const pageElementMap = useRef<Map<number, HTMLDivElement>>(new Map());
+
   const [pdfDoc, setPdfDoc] = useState<pdfjsLib.PDFDocumentProxy | null>(null);
   const [pageNumber, setPageNumber] = useState(1);
+  const [pageInput, setPageInput] = useState('1');
   const [numPages, setNumPages] = useState(0);
-  const [scale, setScale] = useState(1.25);
+  const [baseSize, setBaseSize] = useState<{ width: number; height: number } | null>(null);
+  const [containerSize, setContainerSize] = useState<{ width: number; height: number }>({
+    width: 820,
+    height: 640,
+  });
+  const [zoomMode, setZoomMode] = useState<ZoomMode>('fit-width');
+  const [rotation, setRotation] = useState(0);
+  const [viewMode, setViewMode] = useState<'continuous' | 'single'>('continuous');
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [pageTexts, setPageTexts] = useState<string[]>([]);
+  const [activeMatchIdx, setActiveMatchIdx] = useState(0);
+
+  useEffect(() => {
+    setPageInput(String(pageNumber));
+  }, [pageNumber]);
 
   useEffect(() => {
     const blockShortcuts = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && ['s', 'p', 'u'].includes(e.key.toLowerCase())) {
         e.preventDefault();
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
+        e.preventDefault();
+        setSearchOpen(true);
+        return;
+      }
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+      if (e.key === 'ArrowRight' || e.key === 'PageDown') {
+        setPageNumber((p) => {
+          const next = Math.min(numPages || p, p + 1);
+          if (viewMode === 'continuous') {
+            pageElementMap.current.get(next)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }
+          return next;
+        });
+      } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+        setPageNumber((p) => {
+          const prev = Math.max(1, p - 1);
+          if (viewMode === 'continuous') {
+            pageElementMap.current.get(prev)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }
+          return prev;
+        });
       }
     };
     window.addEventListener('keydown', blockShortcuts);
     return () => window.removeEventListener('keydown', blockShortcuts);
+  }, [numPages, viewMode]);
+
+  useEffect(() => {
+    const onFsChange = () => {
+      setIsFullscreen(Boolean(document.fullscreenElement));
+    };
+    document.addEventListener('fullscreenchange', onFsChange);
+    return () => document.removeEventListener('fullscreenchange', onFsChange);
   }, []);
+
+  useEffect(() => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    const updateSize = () => {
+      setContainerSize({ width: el.clientWidth, height: el.clientHeight });
+    };
+    updateSize();
+    const ro = new ResizeObserver(updateSize);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [pdfDoc, sidebarOpen, isFullscreen]);
 
   useEffect(() => {
     let active = true;
@@ -76,6 +260,7 @@ export function ProtectedPdfCanvasViewer({
       setLoading(true);
       setErrorMsg(null);
       setPageNumber(1);
+      setPageTexts([]);
       try {
         const isPlatformApiUrl =
           streamUrl.startsWith('/') || streamUrl.startsWith(env.apiBaseUrl);
@@ -94,8 +279,31 @@ export function ProtectedPdfCanvasViewer({
           await loadingTask.destroy();
           return;
         }
+        const firstPage = await doc.getPage(1);
+        const vp = firstPage.getViewport({ scale: 1, rotation: 0 });
+        if (!active) return;
+
+        setBaseSize({ width: vp.width, height: vp.height });
         setPdfDoc(doc);
         setNumPages(doc.numPages);
+
+        // Extract plain text in background for Find-in-PDF navigation
+        const extracted: string[] = [];
+        for (let p = 1; p <= doc.numPages; p++) {
+          if (!active) break;
+          try {
+            const pg = await doc.getPage(p);
+            const content = await pg.getTextContent();
+            const text = content.items
+              .map((it) => ('str' in it ? it.str : ''))
+              .join(' ')
+              .replace(/\s+/g, ' ');
+            extracted.push(text);
+          } catch {
+            extracted.push('');
+          }
+        }
+        if (active) setPageTexts(extracted);
       } catch {
         if (active) {
           setErrorMsg(
@@ -120,51 +328,100 @@ export function ProtectedPdfCanvasViewer({
     };
   }, [streamUrl]);
 
-  useEffect(() => {
-    if (!pdfDoc || !canvasRef.current) return;
-    let cancelled = false;
-    let renderTask: pdfjsLib.RenderTask | null = null;
+  const effectiveScale = useMemo(() => {
+    if (typeof zoomMode === 'number') return zoomMode;
+    if (!baseSize) return 1.15;
+    const isQuarterTurn = rotation === 90 || rotation === 270;
+    const naturalW = isQuarterTurn ? baseSize.height : baseSize.width;
+    const naturalH = isQuarterTurn ? baseSize.width : baseSize.height;
+    const availW = Math.max(260, containerSize.width - 48);
+    const availH = Math.max(260, containerSize.height - 40);
+    if (zoomMode === 'fit-width') {
+      return Math.max(0.5, Math.min(2.5, Number((availW / naturalW).toFixed(2))));
+    }
+    const ratio = Math.min(availW / naturalW, availH / naturalH);
+    return Math.max(0.5, Math.min(2.5, Number(ratio.toFixed(2))));
+  }, [zoomMode, baseSize, rotation, containerSize]);
 
-    const renderPage = async () => {
-      try {
-        const page = await pdfDoc.getPage(pageNumber);
-        if (cancelled || !canvasRef.current) return;
+  const registerPageEl = useCallback((p: number, el: HTMLDivElement | null) => {
+    if (el) pageElementMap.current.set(p, el);
+    else pageElementMap.current.delete(p);
+  }, []);
 
-        const canvas = canvasRef.current;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) return;
-
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        const viewport = page.getViewport({ scale });
-
-        canvas.width = Math.floor(viewport.width * dpr);
-        canvas.height = Math.floor(viewport.height * dpr);
-        canvas.style.width = `${Math.floor(viewport.width)}px`;
-        canvas.style.height = `${Math.floor(viewport.height)}px`;
-
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        renderTask = page.render({ canvasContext: ctx, viewport, canvas });
-        await renderTask.promise;
-      } catch (err) {
-        if ((err as { name?: string })?.name !== 'RenderingCancelledException') {
-          setErrorMsg('Failed to render PDF page.');
-        }
+  const jumpToPage = useCallback(
+    (targetPage: number) => {
+      const clamped = Math.max(1, Math.min(numPages || 1, targetPage));
+      setPageNumber(clamped);
+      if (viewMode === 'continuous') {
+        pageElementMap.current.get(clamped)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }
-    };
+    },
+    [numPages, viewMode],
+  );
 
-    void renderPage();
+  // Sync active page indicator while user scrolls in continuous mode
+  const handleScrollSync = () => {
+    if (viewMode !== 'continuous' || !scrollContainerRef.current) return;
+    const containerTop = scrollContainerRef.current.getBoundingClientRect().top;
+    let bestPage = pageNumber;
+    let bestDist = Number.POSITIVE_INFINITY;
+    pageElementMap.current.forEach((el, pNum) => {
+      const rect = el.getBoundingClientRect();
+      const dist = Math.abs(rect.top - containerTop - 24);
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestPage = pNum;
+      }
+    });
+    if (bestPage !== pageNumber) {
+      setPageNumber(bestPage);
+    }
+  };
 
-    return () => {
-      cancelled = true;
-      renderTask?.cancel();
-    };
-  }, [pdfDoc, pageNumber, scale]);
+  const searchMatches = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q || pageTexts.length === 0) return [];
+    const matches: Array<{ pageNumber: number; snippet: string }> = [];
+    pageTexts.forEach((txt, idx) => {
+      const lower = txt.toLowerCase();
+      const pos = lower.indexOf(q);
+      if (pos >= 0) {
+        const start = Math.max(0, pos - 30);
+        const end = Math.min(txt.length, pos + q.length + 50);
+        matches.push({
+          pageNumber: idx + 1,
+          snippet: `${start > 0 ? '...' : ''}${txt.slice(start, end)}${end < txt.length ? '...' : ''}`,
+        });
+      }
+    });
+    return matches;
+  }, [searchQuery, pageTexts]);
+
+  useEffect(() => {
+    setActiveMatchIdx(0);
+    if (searchMatches.length > 0) {
+      jumpToPage(searchMatches[0].pageNumber);
+    }
+  }, [searchMatches, jumpToPage]);
+
+  const toggleFullscreen = async () => {
+    if (!viewerContainerRef.current) return;
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+      } else {
+        await viewerContainerRef.current.requestFullscreen();
+      }
+    } catch {
+      // Ignore fullscreen denial in restricted iframes
+    }
+  };
 
   if (loading) {
-    return <Skeleton className="h-[60vh] w-full rounded-xl" />;
+    return <Skeleton className="h-[72vh] w-full rounded-xl" />;
   }
 
-  if (errorMsg) {
+  if (errorMsg || !pdfDoc) {
     return (
       <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-rose-200 bg-rose-50/70 p-8 text-center text-sm text-rose-700 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-300">
         <AlertCircle className="h-6 w-6" />
@@ -174,75 +431,306 @@ export function ProtectedPdfCanvasViewer({
     );
   }
 
+  const pageNumbers = Array.from({ length: numPages }, (_, i) => i + 1);
+
   return (
     <div
+      ref={viewerContainerRef}
       onContextMenu={(e) => e.preventDefault()}
-      className="select-none space-y-3 print:hidden"
+      className="flex select-none flex-col overflow-hidden rounded-xl border border-slate-200 bg-slate-100 dark:border-slate-800 dark:bg-slate-950 print:hidden"
     >
-      {/* Custom PDF Toolbar (No Download / No Print / No External Open) */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-800/70">
-        <div className="flex items-center gap-1.5">
+      {/* Desktop Reader Toolbar (No Download / Print / External Open) */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-3 py-2 dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Button
+            type="button"
+            size="xs"
+            variant={sidebarOpen ? 'secondary' : 'outline'}
+            onClick={() => setSidebarOpen((o) => !o)}
+            title="Toggle page thumbnails"
+            leftIcon={<PanelLeft className="h-3.5 w-3.5" />}
+          >
+            Pages
+          </Button>
+          <Button
+            type="button"
+            size="xs"
+            variant="outline"
+            onClick={() => setViewMode((m) => (m === 'continuous' ? 'single' : 'continuous'))}
+            title="Switch between Continuous Scroll and Single Page view"
+            leftIcon={
+              viewMode === 'continuous' ? (
+                <ScrollText className="h-3.5 w-3.5" />
+              ) : (
+                <FileText className="h-3.5 w-3.5" />
+              )
+            }
+          >
+            {viewMode === 'continuous' ? 'Scroll' : 'Single Page'}
+          </Button>
+          <div className="mx-1 h-4 w-px bg-slate-200 dark:bg-slate-700" />
           <Button
             type="button"
             size="xs"
             variant="outline"
             disabled={pageNumber <= 1}
-            onClick={() => setPageNumber((p) => Math.max(1, p - 1))}
-            leftIcon={<ChevronLeft className="h-3.5 w-3.5" />}
+            onClick={() => jumpToPage(pageNumber - 1)}
+            aria-label="Previous page"
           >
-            Prev
+            <ChevronLeft className="h-3.5 w-3.5" />
           </Button>
-          <span className="px-2 text-xs font-semibold text-slate-700 dark:text-slate-200">
-            Page {pageNumber} of {numPages}
-          </span>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const parsed = Number(pageInput);
+              if (!Number.isNaN(parsed)) jumpToPage(parsed);
+            }}
+            className="inline-flex items-center gap-1 text-xs"
+          >
+            <input
+              type="text"
+              inputMode="numeric"
+              aria-label="Page number"
+              value={pageInput}
+              onChange={(e) => setPageInput(e.target.value)}
+              onBlur={() => {
+                const parsed = Number(pageInput);
+                if (!Number.isNaN(parsed)) jumpToPage(parsed);
+                else setPageInput(String(pageNumber));
+              }}
+              className="h-7 w-11 rounded-lg border border-slate-200 bg-white px-1.5 text-center text-xs font-semibold text-slate-800 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+            />
+            <span className="font-medium text-slate-500 dark:text-slate-400">/ {numPages}</span>
+          </form>
           <Button
             type="button"
             size="xs"
             variant="outline"
             disabled={pageNumber >= numPages}
-            onClick={() => setPageNumber((p) => Math.min(numPages, p + 1))}
-            rightIcon={<ChevronRight className="h-3.5 w-3.5" />}
+            onClick={() => jumpToPage(pageNumber + 1)}
+            aria-label="Next page"
           >
-            Next
+            <ChevronRight className="h-3.5 w-3.5" />
           </Button>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           <Button
             type="button"
             size="xs"
             variant="outline"
             aria-label="Zoom out"
-            onClick={() => setScale((s) => Math.max(0.75, Number((s - 0.25).toFixed(2))))}
+            onClick={() =>
+              setZoomMode(Math.max(0.5, Number((effectiveScale - 0.15).toFixed(2))))
+            }
           >
             <ZoomOut className="h-3.5 w-3.5" />
           </Button>
-          <span className="w-12 text-center text-xs font-medium text-slate-600 dark:text-slate-300">
-            {Math.round(scale * 100)}%
-          </span>
+          <select
+            aria-label="Zoom preset"
+            value={typeof zoomMode === 'number' ? 'custom' : zoomMode}
+            onChange={(e) => {
+              const v = e.target.value;
+              if (v === 'fit-width' || v === 'fit-page') setZoomMode(v);
+              else if (v !== 'custom') setZoomMode(Number(v));
+            }}
+            className="h-7 rounded-lg border border-slate-200 bg-white px-2 text-xs font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+          >
+            <option value="fit-width">Fit Width ({Math.round(effectiveScale * 100)}%)</option>
+            <option value="fit-page">Fit Page</option>
+            <option value="0.75">75%</option>
+            <option value="1">100%</option>
+            <option value="1.25">125%</option>
+            <option value="1.5">150%</option>
+            <option value="2">200%</option>
+            {typeof zoomMode === 'number' && ![0.75, 1, 1.25, 1.5, 2].includes(zoomMode) && (
+              <option value="custom">{Math.round(effectiveScale * 100)}%</option>
+            )}
+          </select>
           <Button
             type="button"
             size="xs"
             variant="outline"
             aria-label="Zoom in"
-            onClick={() => setScale((s) => Math.min(2.25, Number((s + 0.25).toFixed(2))))}
+            onClick={() =>
+              setZoomMode(Math.min(2.5, Number((effectiveScale + 0.15).toFixed(2))))
+            }
           >
             <ZoomIn className="h-3.5 w-3.5" />
+          </Button>
+          <Button
+            type="button"
+            size="xs"
+            variant="outline"
+            title="Rotate 90° clockwise"
+            onClick={() => setRotation((r) => (r + 90) % 360)}
+          >
+            <RotateCw className="h-3.5 w-3.5" />
+          </Button>
+          <Button
+            type="button"
+            size="xs"
+            variant={searchOpen ? 'secondary' : 'outline'}
+            title="Find in PDF (Ctrl+F)"
+            onClick={() => setSearchOpen((s) => !s)}
+          >
+            <Search className="h-3.5 w-3.5" />
+          </Button>
+          <Button
+            type="button"
+            size="xs"
+            variant="outline"
+            title={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen Reader'}
+            onClick={() => void toggleFullscreen()}
+          >
+            {isFullscreen ? (
+              <Minimize2 className="h-3.5 w-3.5" />
+            ) : (
+              <Maximize2 className="h-3.5 w-3.5" />
+            )}
           </Button>
         </div>
       </div>
 
-      {/* Scrollable Watermarked Canvas Container */}
-      <div className="relative flex max-h-[68vh] justify-center overflow-auto rounded-xl border border-slate-200 bg-slate-900/5 p-4 dark:border-slate-800 dark:bg-slate-950">
-        <div className="relative inline-block shadow-lg">
-          <canvas ref={canvasRef} className="block rounded-md bg-white" />
-          {watermarkText && (
-            <div className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden">
-              <div className="-rotate-25 select-none text-center text-xs font-semibold tracking-widest text-slate-900/15 uppercase sm:text-sm">
-                {watermarkText} · PLATFORM ONLY
-              </div>
-            </div>
-          )}
+      {/* Find-in-PDF Bar */}
+      {searchOpen && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-3 py-2 text-xs dark:border-slate-800 dark:bg-slate-900/80">
+          <div className="flex flex-1 items-center gap-2">
+            <Search className="h-3.5 w-3.5 text-slate-400" />
+            <input
+              type="text"
+              autoFocus
+              placeholder="Search text inside this PDF..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="h-7 w-full max-w-sm rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+            />
+            {searchQuery.trim() && (
+              <span className="font-medium text-slate-500">
+                {searchMatches.length === 0
+                  ? 'No matches'
+                  : `${activeMatchIdx + 1} / ${searchMatches.length} page(s)`}
+              </span>
+            )}
+          </div>
+          <div className="flex items-center gap-1">
+            {searchMatches.length > 0 && (
+              <>
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="outline"
+                  onClick={() => {
+                    const prevIdx =
+                      (activeMatchIdx - 1 + searchMatches.length) % searchMatches.length;
+                    setActiveMatchIdx(prevIdx);
+                    jumpToPage(searchMatches[prevIdx].pageNumber);
+                  }}
+                >
+                  <ChevronUp className="h-3.5 w-3.5" />
+                </Button>
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="outline"
+                  onClick={() => {
+                    const nextIdx = (activeMatchIdx + 1) % searchMatches.length;
+                    setActiveMatchIdx(nextIdx);
+                    jumpToPage(searchMatches[nextIdx].pageNumber);
+                  }}
+                >
+                  <ChevronDown className="h-3.5 w-3.5" />
+                </Button>
+              </>
+            )}
+            <Button
+              type="button"
+              size="xs"
+              variant="ghost"
+              onClick={() => {
+                setSearchOpen(false);
+                setSearchQuery('');
+              }}
+            >
+              <X className="h-3.5 w-3.5" />
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* Split Workspace: Collapsible Thumbnails + Page Viewport */}
+      <div className={`flex ${isFullscreen ? 'flex-1' : 'h-[74vh]'} overflow-hidden`}>
+        {sidebarOpen && (
+          <div className="w-36 shrink-0 space-y-2.5 overflow-y-auto border-r border-slate-200 bg-slate-50 p-2.5 sm:w-44 dark:border-slate-800 dark:bg-slate-900/90">
+            {pageNumbers.map((pNum) => {
+              const active = pNum === pageNumber;
+              return (
+                <button
+                  key={pNum}
+                  type="button"
+                  onClick={() => jumpToPage(pNum)}
+                  className={
+                    active
+                      ? 'flex w-full cursor-pointer flex-col items-center gap-1 rounded-lg border-2 border-indigo-600 bg-indigo-50/70 p-1.5 dark:border-indigo-500 dark:bg-indigo-950/40'
+                      : 'flex w-full cursor-pointer flex-col items-center gap-1 rounded-lg border border-transparent p-1.5 hover:bg-slate-200/60 dark:hover:bg-slate-800/60'
+                  }
+                >
+                  <div className="pointer-events-none overflow-hidden rounded shadow-xs">
+                    <PdfPageCanvas
+                      pdfDoc={pdfDoc}
+                      pageNumber={pNum}
+                      scale={0.18}
+                      rotation={rotation}
+                      scrollRoot={null}
+                    />
+                  </div>
+                  <span
+                    className={`text-[11px] font-semibold ${
+                      active ? 'text-indigo-700 dark:text-indigo-300' : 'text-slate-500'
+                    }`}
+                  >
+                    Page {pNum}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Main Scrollable Reader Canvas Viewport */}
+        <div
+          ref={scrollContainerRef}
+          onScroll={handleScrollSync}
+          className="relative flex-1 overflow-auto bg-slate-200/85 p-4 sm:p-6 dark:bg-slate-950"
+        >
+          <div className="flex flex-col items-center gap-5">
+            {viewMode === 'continuous' ? (
+              pageNumbers.map((pNum) => (
+                <PdfPageCanvas
+                  key={`${pNum}-${rotation}-${effectiveScale}`}
+                  pdfDoc={pdfDoc}
+                  pageNumber={pNum}
+                  scale={effectiveScale}
+                  rotation={rotation}
+                  watermarkText={watermarkText}
+                  scrollRoot={scrollContainerRef.current}
+                  eager={pNum <= 2}
+                  onRegisterEl={registerPageEl}
+                />
+              ))
+            ) : (
+              <PdfPageCanvas
+                key={`${pageNumber}-${rotation}-${effectiveScale}`}
+                pdfDoc={pdfDoc}
+                pageNumber={pageNumber}
+                scale={effectiveScale}
+                rotation={rotation}
+                watermarkText={watermarkText}
+                scrollRoot={null}
+                eager
+              />
+            )}
+          </div>
         </div>
       </div>
     </div>
@@ -315,7 +803,7 @@ export function ProtectedMediaViewerModal({ access, onClose }: ProtectedMediaVie
       onClose={onClose}
       title={access.title || 'Course Material Viewer'}
       description="Viewing securely inside ExamSolution Platform — external opening and downloading are disabled."
-      size="xl"
+      size={pdfMode ? 'full' : 'xl'}
       footer={
         <div className="flex w-full items-center justify-between gap-3">
           <Badge variant="info">

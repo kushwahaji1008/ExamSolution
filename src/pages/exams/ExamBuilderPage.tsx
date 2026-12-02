@@ -45,6 +45,7 @@ import { Modal } from '@/components/ui/Modal';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { ExamSectionCsvModal } from '@/components/exams/ExamSectionCsvModal';
 import { AutoGenerateExamModal } from '@/components/exams/AutoGenerateExamModal';
+import { ThumbnailField } from '@/components/ui/ThumbnailField';
 
 function toDateTimeLocalValue(iso?: string | null): string {
   if (!iso) return '';
@@ -174,14 +175,15 @@ export function ExamBuilderPage() {
       courseId: '',
       title: '',
       description: '',
+      thumbnailUrl: '',
       durationMinutes: 60,
       scheduledStartTime: '',
       scheduledEndTime: '',
       type: ExamType.MCQ,
-      totalMarks: 100,
-      passingMarks: 40,
-      price: 0,
-      discountPrice: 0,
+      defaultMarksPerQuestion: 1,
+      defaultNegativeMarksPerQuestion: 0,
+      totalMarks: 0,
+      passingMarks: 0,
       instructionsHtml: '',
       requireProctoring: false,
       preventTabSwitch: true,
@@ -197,23 +199,33 @@ export function ExamBuilderPage() {
   useEffect(() => {
     if (!examQuery.data) return;
     const ex = examQuery.data;
+    const defMarks = ex.defaultMarksPerQuestion ?? 1;
+    const defNeg = ex.defaultNegativeMarksPerQuestion ?? 0;
     setStatus(ex.status);
     setSelectedQuestionIds(ex.questionIds ?? []);
-    setSections(ex.sections ?? []);
+    setSections(
+      (ex.sections ?? []).map((sec, idx) => ({
+        ...sec,
+        orderIndex: sec.orderIndex ?? idx,
+        marksPerQuestion: sec.marksPerQuestion ?? defMarks,
+        negativeMarksPerQuestion: sec.negativeMarksPerQuestion ?? defNeg,
+      })),
+    );
     setAllowedStudentsText((ex.allowedStudents ?? []).join(', '));
     setBlockedStudentsText((ex.blockedStudents ?? []).join(', '));
     reset({
       courseId: ex.courseId,
       title: ex.title,
       description: ex.description,
+      thumbnailUrl: ex.thumbnailUrl ?? '',
       durationMinutes: ex.durationMinutes,
       scheduledStartTime: toDateTimeLocalValue(ex.scheduledStartTime),
       scheduledEndTime: toDateTimeLocalValue(ex.scheduledEndTime),
       type: ex.type,
+      defaultMarksPerQuestion: defMarks,
+      defaultNegativeMarksPerQuestion: defNeg,
       totalMarks: ex.totalMarks,
       passingMarks: ex.passingMarks,
-      price: ex.price ?? 0,
-      discountPrice: ex.discountPrice ?? 0,
       instructionsHtml: ex.instructionsHtml ?? '',
       requireProctoring: ex.settings?.requireProctoring ?? false,
       preventTabSwitch: ex.settings?.preventTabSwitch ?? false,
@@ -240,14 +252,29 @@ export function ExamBuilderPage() {
     [selectedQuestionIds, sections],
   );
 
+  const watchedDefaultMarks = Number(watch('defaultMarksPerQuestion')) || 1;
+  const watchedDefaultNeg = Number(watch('defaultNegativeMarksPerQuestion')) || 0;
+
   const computedQuestionMarks = useMemo(() => {
+    const assigned = new Set<string>();
     let sum = 0;
-    allAssignedQuestionIds.forEach((id) => {
-      const q = questionMap.get(id);
-      if (q) sum += Number(q.marks) || 0;
+    sections.forEach((sec) => {
+      const m = Number(sec.marksPerQuestion) > 0 ? Number(sec.marksPerQuestion) : watchedDefaultMarks;
+      sec.questionIds.forEach((id) => {
+        if (!assigned.has(id)) {
+          assigned.add(id);
+          sum += m;
+        }
+      });
     });
-    return Math.round(sum);
-  }, [allAssignedQuestionIds, questionMap]);
+    selectedQuestionIds.forEach((id) => {
+      if (!assigned.has(id)) {
+        assigned.add(id);
+        sum += watchedDefaultMarks;
+      }
+    });
+    return Number(sum.toFixed(2));
+  }, [sections, selectedQuestionIds, watchedDefaultMarks]);
 
   const saveMutation = useMutation({
     mutationFn: async (vals: CreateExamFormValues) => {
@@ -260,14 +287,33 @@ export function ExamBuilderPage() {
         .map((s) => s.trim())
         .filter(Boolean);
 
+      const fallbackMarks = Number(vals.defaultMarksPerQuestion) > 0 ? Number(vals.defaultMarksPerQuestion) : 1;
+      const fallbackNeg = Number(vals.defaultNegativeMarksPerQuestion) >= 0 ? Number(vals.defaultNegativeMarksPerQuestion) : 0;
+
       const normalizedSections = sections.map((sec, idx) => ({
         ...sec,
         id: sec.id || crypto.randomUUID(),
         title: sec.title.trim() || `Section ${idx + 1}`,
         description: sec.description ?? '',
         orderIndex: idx,
+        marksPerQuestion: Number(sec.marksPerQuestion) > 0 ? Number(sec.marksPerQuestion) : fallbackMarks,
+        negativeMarksPerQuestion:
+          Number(sec.negativeMarksPerQuestion) >= 0 ? Number(sec.negativeMarksPerQuestion) : fallbackNeg,
         questionIds: Array.from(new Set(sec.questionIds.filter(Boolean))),
       }));
+
+      const sectionAssigned = new Set(normalizedSections.flatMap((s) => s.questionIds));
+      const computedSectionMarks = normalizedSections.reduce(
+        (acc, s) => acc + s.questionIds.length * (s.marksPerQuestion ?? fallbackMarks),
+        0,
+      );
+      const unsectionedCount = selectedQuestionIds.filter((id) => !sectionAssigned.has(id)).length;
+      const computedTotalMarks = Number((computedSectionMarks + unsectionedCount * fallbackMarks).toFixed(2));
+      const finalTotalMarks = computedTotalMarks > 0 ? computedTotalMarks : vals.totalMarks;
+      const anyNegative =
+        vals.enableNegativeMarking ||
+        normalizedSections.some((s) => (s.negativeMarksPerQuestion ?? 0) > 0) ||
+        fallbackNeg > 0;
 
       const settings = {
         randomizeQuestions: vals.randomizeQuestions,
@@ -280,7 +326,7 @@ export function ExamBuilderPage() {
         gracePeriodMinutes: 5,
       };
       const grading = {
-        enableNegativeMarking: vals.enableNegativeMarking,
+        enableNegativeMarking: anyNegative,
         negativeMarkingPercentage: vals.negativeMarkingPercentage,
         sectionalPassMarksEnabled: false,
       };
@@ -294,6 +340,7 @@ export function ExamBuilderPage() {
           courseId: vals.courseId,
           title: vals.title.trim(),
           description: vals.description,
+          thumbnailUrl: vals.thumbnailUrl?.trim() ?? '',
           durationMinutes: vals.durationMinutes,
           scheduledStartTime: startIso,
           scheduledEndTime: endIso,
@@ -304,10 +351,10 @@ export function ExamBuilderPage() {
           settings,
           grading,
           instructionsHtml: vals.instructionsHtml || null,
-          totalMarks: vals.totalMarks,
+          defaultMarksPerQuestion: fallbackMarks,
+          defaultNegativeMarksPerQuestion: fallbackNeg,
+          totalMarks: finalTotalMarks,
           passingMarks: vals.passingMarks,
-          price: vals.price,
-          discountPrice: vals.discountPrice,
           allowedStudents,
           blockedStudents,
         };
@@ -315,11 +362,12 @@ export function ExamBuilderPage() {
         return examId!;
       }
 
-      // Single atomic request creates the complete exam with sections, status & pricing
+      // Single atomic request creates the complete exam with sections & section-level scoring
       const createdRes = await examsApi.create({
         courseId: vals.courseId,
         title: vals.title.trim(),
         description: vals.description,
+        thumbnailUrl: vals.thumbnailUrl?.trim() ?? '',
         durationMinutes: vals.durationMinutes,
         scheduledStartTime: startIso,
         scheduledEndTime: endIso,
@@ -329,10 +377,10 @@ export function ExamBuilderPage() {
         sections: normalizedSections,
         settings,
         grading,
-        totalMarks: vals.totalMarks,
+        defaultMarksPerQuestion: fallbackMarks,
+        defaultNegativeMarksPerQuestion: fallbackNeg,
+        totalMarks: finalTotalMarks,
         passingMarks: vals.passingMarks,
-        price: vals.price,
-        discountPrice: vals.discountPrice,
         allowedStudents,
         blockedStudents,
         instructionsHtml: vals.instructionsHtml || null,
@@ -371,20 +419,31 @@ export function ExamBuilderPage() {
   const syncTotalMarksFromQuestions = (
     nextUnsectioned: string[],
     nextSections: ExamSection[],
-    extraMap: Record<string, QuestionDto> = extraQuestionCache,
   ) => {
-    const ids = new Set<string>([...nextUnsectioned, ...nextSections.flatMap((s) => s.questionIds)]);
+    const defMarks = Number(watch('defaultMarksPerQuestion')) || 1;
+    const assigned = new Set<string>();
     let sum = 0;
-    ids.forEach((id) => {
-      const q = extraMap[id] ?? questionMap.get(id);
-      if (q) sum += Number(q.marks) || 0;
+    nextSections.forEach((sec) => {
+      const m = Number(sec.marksPerQuestion) > 0 ? Number(sec.marksPerQuestion) : defMarks;
+      sec.questionIds.forEach((id) => {
+        if (!assigned.has(id)) {
+          assigned.add(id);
+          sum += m;
+        }
+      });
     });
-    if (sum > 0) {
-      const rounded = Math.max(1, Math.round(sum));
+    nextUnsectioned.forEach((id) => {
+      if (!assigned.has(id)) {
+        assigned.add(id);
+        sum += defMarks;
+      }
+    });
+    const rounded = Number(sum.toFixed(2));
+    if (rounded > 0) {
       setValue('totalMarks', rounded, { shouldDirty: true, shouldValidate: true });
       const curPassing = Number(watch('passingMarks')) || 0;
       if (curPassing <= 0 || curPassing > rounded) {
-        setValue('passingMarks', Math.max(1, Math.ceil(rounded * 0.4)), {
+        setValue('passingMarks', Number((rounded * 0.4).toFixed(2)), {
           shouldDirty: true,
           shouldValidate: true,
         });
@@ -417,6 +476,8 @@ export function ExamBuilderPage() {
   };
 
   const addSection = () => {
+    const defMarks = Number(watch('defaultMarksPerQuestion')) || 1;
+    const defNeg = Number(watch('defaultNegativeMarksPerQuestion')) || 0;
     setSections((prev) => [
       ...prev,
       {
@@ -424,6 +485,8 @@ export function ExamBuilderPage() {
         title: `Section ${prev.length + 1}`,
         description: '',
         orderIndex: prev.length,
+        marksPerQuestion: defMarks,
+        negativeMarksPerQuestion: defNeg,
         questionIds: [],
       },
     ]);
@@ -463,13 +526,15 @@ export function ExamBuilderPage() {
           title: incoming.sectionTitle.trim() || `Section ${nextSections.length + 1}`,
           description: '',
           orderIndex: nextSections.length,
+          marksPerQuestion: watchedDefaultMarks,
+          negativeMarksPerQuestion: watchedDefaultNeg,
           questionIds: [...incoming.questionIds],
         });
       }
     });
 
     setSections(nextSections);
-    syncTotalMarksFromQuestions(selectedQuestionIds, nextSections, cacheUpdates);
+    syncTotalMarksFromQuestions(selectedQuestionIds, nextSections);
   };
 
   const handleExamCsvImported = (res: ExamCsvImportResponse) => {
@@ -549,6 +614,12 @@ export function ExamBuilderPage() {
                 placeholder="Overview of exam topics..."
                 {...register('description')}
               />
+              <ThumbnailField
+                label="Exam Thumbnail (Optional — default image used if omitted)"
+                kind="exam"
+                value={watch('thumbnailUrl')}
+                onChange={(url) => setValue('thumbnailUrl', url, { shouldDirty: true })}
+              />
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <Select
                   label="Linked Course (Optional)"
@@ -602,7 +673,8 @@ export function ExamBuilderPage() {
                   <Input
                     label="Total Marks"
                     type="number"
-                    min={1}
+                    step="0.25"
+                    min={0}
                     error={errors.totalMarks?.message}
                     {...register('totalMarks')}
                   />
@@ -613,13 +685,14 @@ export function ExamBuilderPage() {
                       className="mt-1 inline-flex cursor-pointer items-center gap-1 text-[11px] font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
                     >
                       <RefreshCw className="h-3 w-3" />
-                      Sync to {computedQuestionMarks} marks from questions
+                      Sync to {computedQuestionMarks} marks from sections
                     </button>
                   )}
                 </div>
                 <Input
                   label="Passing Marks"
                   type="number"
+                  step="0.25"
                   min={0}
                   error={errors.passingMarks?.message}
                   {...register('passingMarks')}
@@ -627,18 +700,20 @@ export function ExamBuilderPage() {
               </div>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <Input
-                  label="Exam Fee (Coins, 0 = Free)"
+                  label="Default Marks per Question"
                   type="number"
-                  min={0}
-                  error={errors.price?.message}
-                  {...register('price')}
+                  step="0.25"
+                  min={0.01}
+                  error={errors.defaultMarksPerQuestion?.message}
+                  {...register('defaultMarksPerQuestion')}
                 />
                 <Input
-                  label="Discounted Fee (Coins, Optional)"
+                  label="Default Negative Marks per Wrong Answer"
                   type="number"
+                  step="0.25"
                   min={0}
-                  error={errors.discountPrice?.message}
-                  {...register('discountPrice')}
+                  error={errors.defaultNegativeMarksPerQuestion?.message}
+                  {...register('defaultNegativeMarksPerQuestion')}
                 />
               </div>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -724,100 +799,139 @@ export function ExamBuilderPage() {
                   </p>
                 ) : (
                   sections.map((sec, idx) => {
-                    const secMarks = sec.questionIds.reduce(
-                      (acc, qId) => acc + (questionMap.get(qId)?.marks ?? 0),
-                      0,
-                    );
+                    const mpq =
+                      Number(sec.marksPerQuestion) > 0
+                        ? Number(sec.marksPerQuestion)
+                        : watchedDefaultMarks;
+                    const negM =
+                      Number(sec.negativeMarksPerQuestion) >= 0
+                        ? Number(sec.negativeMarksPerQuestion)
+                        : watchedDefaultNeg;
+                    const secMarks = Number((sec.questionIds.length * mpq).toFixed(2));
                     return (
                       <div
                         key={sec.id}
                         className="overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800"
                       >
-                        <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-50 px-3.5 py-2.5 dark:bg-slate-800/60">
-                          <div className="flex min-w-0 flex-1 items-center gap-2">
-                            <span className="text-xs font-bold text-indigo-600 dark:text-indigo-400">
-                              S{idx + 1}
-                            </span>
-                            <Input
-                              value={sec.title}
-                              onChange={(e) =>
-                                setSections((prev) =>
-                                  prev.map((s, i) => (i === idx ? { ...s, title: e.target.value } : s)),
-                                )
-                              }
-                              onBlur={() =>
-                                setSections((prev) =>
-                                  prev.map((s, i) =>
-                                    i === idx && !s.title.trim()
-                                      ? { ...s, title: `Section ${idx + 1}` }
-                                      : s,
-                                  ),
-                                )
-                              }
-                              placeholder={`Section ${idx + 1}`}
-                            />
+                        <div className="space-y-2.5 bg-slate-50 px-3.5 py-2.5 dark:bg-slate-800/60">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex min-w-0 flex-1 items-center gap-2">
+                              <span className="text-xs font-bold text-indigo-600 dark:text-indigo-400">
+                                S{idx + 1}
+                              </span>
+                              <Input
+                                value={sec.title}
+                                onChange={(e) =>
+                                  setSections((prev) =>
+                                    prev.map((s, i) => (i === idx ? { ...s, title: e.target.value } : s)),
+                                  )
+                                }
+                                onBlur={() =>
+                                  setSections((prev) =>
+                                    prev.map((s, i) =>
+                                      i === idx && !s.title.trim()
+                                        ? { ...s, title: `Section ${idx + 1}` }
+                                        : s,
+                                    ),
+                                  )
+                                }
+                                placeholder={`Section ${idx + 1}`}
+                              />
+                            </div>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <Badge variant="neutral">
+                                {sec.questionIds.length} Qs · +{mpq}m / -{negM}m · {secMarks}m total
+                              </Badge>
+                              <Button
+                                type="button"
+                                size="xs"
+                                variant="ghost"
+                                disabled={idx === 0}
+                                onClick={() => moveSection(idx, -1)}
+                                aria-label="Move section up"
+                              >
+                                <ArrowUp className="h-3.5 w-3.5" />
+                              </Button>
+                              <Button
+                                type="button"
+                                size="xs"
+                                variant="ghost"
+                                disabled={idx === sections.length - 1}
+                                onClick={() => moveSection(idx, 1)}
+                                aria-label="Move section down"
+                              >
+                                <ArrowDown className="h-3.5 w-3.5" />
+                              </Button>
+                              <Button
+                                type="button"
+                                size="xs"
+                                variant="outline"
+                                onClick={() => {
+                                  setCsvTargetSectionTitle(sec.title || `Section ${idx + 1}`);
+                                  setCsvModalOpen(true);
+                                }}
+                                leftIcon={<Upload className="h-3 w-3" />}
+                              >
+                                CSV
+                              </Button>
+                              <Button
+                                type="button"
+                                size="xs"
+                                variant="outline"
+                                onClick={() => {
+                                  setPickerSectionId(sec.id);
+                                  setPickerOpen(true);
+                                }}
+                                leftIcon={<Plus className="h-3 w-3" />}
+                              >
+                                Bank
+                              </Button>
+                              <Button
+                                type="button"
+                                size="xs"
+                                variant="ghost"
+                                aria-label="Delete section"
+                                onClick={() => {
+                                  const next = sections.filter((_, i) => i !== idx);
+                                  setSections(next);
+                                  syncTotalMarksFromQuestions(selectedQuestionIds, next);
+                                }}
+                              >
+                                <Trash2 className="h-3.5 w-3.5 text-rose-500" />
+                              </Button>
+                            </div>
                           </div>
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <Badge variant="neutral">
-                              {sec.questionIds.length} Qs · {secMarks}m
-                            </Badge>
-                            <Button
-                              type="button"
-                              size="xs"
-                              variant="ghost"
-                              disabled={idx === 0}
-                              onClick={() => moveSection(idx, -1)}
-                              aria-label="Move section up"
-                            >
-                              <ArrowUp className="h-3.5 w-3.5" />
-                            </Button>
-                            <Button
-                              type="button"
-                              size="xs"
-                              variant="ghost"
-                              disabled={idx === sections.length - 1}
-                              onClick={() => moveSection(idx, 1)}
-                              aria-label="Move section down"
-                            >
-                              <ArrowDown className="h-3.5 w-3.5" />
-                            </Button>
-                            <Button
-                              type="button"
-                              size="xs"
-                              variant="outline"
-                              onClick={() => {
-                                setCsvTargetSectionTitle(sec.title || `Section ${idx + 1}`);
-                                setCsvModalOpen(true);
-                              }}
-                              leftIcon={<Upload className="h-3 w-3" />}
-                            >
-                              CSV
-                            </Button>
-                            <Button
-                              type="button"
-                              size="xs"
-                              variant="outline"
-                              onClick={() => {
-                                setPickerSectionId(sec.id);
-                                setPickerOpen(true);
-                              }}
-                              leftIcon={<Plus className="h-3 w-3" />}
-                            >
-                              Bank
-                            </Button>
-                            <Button
-                              type="button"
-                              size="xs"
-                              variant="ghost"
-                              aria-label="Delete section"
-                              onClick={() => {
-                                const next = sections.filter((_, i) => i !== idx);
+                          <div className="grid grid-cols-2 gap-3 sm:max-w-md">
+                            <Input
+                              label="Marks / Question"
+                              type="number"
+                              step="0.25"
+                              min={0.01}
+                              value={sec.marksPerQuestion ?? watchedDefaultMarks}
+                              onChange={(e) => {
+                                const val = Math.max(0.01, Number(e.target.value) || 1);
+                                const next = sections.map((s, i) =>
+                                  i === idx ? { ...s, marksPerQuestion: val } : s,
+                                );
                                 setSections(next);
                                 syncTotalMarksFromQuestions(selectedQuestionIds, next);
                               }}
-                            >
-                              <Trash2 className="h-3.5 w-3.5 text-rose-500" />
-                            </Button>
+                            />
+                            <Input
+                              label="Negative Marks / Wrong"
+                              type="number"
+                              step="0.25"
+                              min={0}
+                              value={sec.negativeMarksPerQuestion ?? watchedDefaultNeg}
+                              onChange={(e) => {
+                                const val = Math.max(0, Number(e.target.value) || 0);
+                                setSections((prev) =>
+                                  prev.map((s, i) =>
+                                    i === idx ? { ...s, negativeMarksPerQuestion: val } : s,
+                                  ),
+                                );
+                              }}
+                            />
                           </div>
                         </div>
 
@@ -848,7 +962,7 @@ export function ExamBuilderPage() {
                                           Exam-Only
                                         </Badge>
                                       )}
-                                      {q && <Badge variant="neutral">{q.marks}m</Badge>}
+                                      <Badge variant="neutral">+{mpq}m</Badge>
                                     </div>
                                   </div>
                                   <button
@@ -901,18 +1015,16 @@ export function ExamBuilderPage() {
                           <span className="font-medium text-slate-900 dark:text-white">
                             {q ? q.questionText : qId}
                           </span>
-                          {q && (
+                          {q && (q.categoryId || q.subjectId || q.topicId) && (
                             <span className="ml-2 text-xs text-slate-400">
-                              ({q.marks} marks
-                              {q.categoryId || q.subjectId || q.topicId
-                                ? ` · ${[
-                                    categoryNameMap.get(q.categoryId ?? ''),
-                                    subjectNameMap.get(q.subjectId ?? ''),
-                                    topicNameMap.get(q.topicId ?? ''),
-                                  ]
-                                    .filter(Boolean)
-                                    .join(' / ')}`
-                                : ''}
+                              (
+                              {[
+                                categoryNameMap.get(q.categoryId ?? ''),
+                                subjectNameMap.get(q.subjectId ?? ''),
+                                topicNameMap.get(q.topicId ?? ''),
+                              ]
+                                .filter(Boolean)
+                                .join(' / ')}
                               )
                             </span>
                           )}
@@ -1138,7 +1250,6 @@ export function ExamBuilderPage() {
                         {q.questionText}
                       </p>
                       <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                        <Badge variant="neutral">{q.marks} marks</Badge>
                         <span>{q.difficultyId || 'Standard'}</span>
                         {taxonomyPath && <span>· {taxonomyPath}</span>}
                       </div>

@@ -6,7 +6,7 @@ import { resultsApi } from '@/api/results.api';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 import { queryKeys } from '@/lib/queryClient';
-import { downloadBlob, extractApiError, formatDate, isAdminRole, isStaffRole } from '@/lib/utils';
+import { downloadBlob, extractApiError, formatDate, isStaffRole } from '@/lib/utils';
 import { ResultStatus, type Certificate, type ExamResult } from '@/types/result.types';
 import { PageHeader } from '@/components/layouts/PageHeader';
 import { Button } from '@/components/ui/Button';
@@ -25,7 +25,6 @@ export function ResultsPage() {
   const toast = useToast();
   const queryClient = useQueryClient();
   const staff = isStaffRole(user?.role);
-  const admin = isAdminRole(user?.role);
 
   const [tab, setTab] = useState<'results' | 'certificates'>('results');
   const [search, setSearch] = useState('');
@@ -39,8 +38,8 @@ export function ResultsPage() {
   });
 
   const certsQuery = useQuery({
-    queryKey: admin ? queryKeys.results.allCertificates : queryKeys.results.userCertificates(user?.userId ?? ''),
-    queryFn: () => (admin ? resultsApi.getAllCertificates() : resultsApi.getUserCertificates(user!.userId)),
+    queryKey: staff ? queryKeys.results.allCertificates : queryKeys.results.userCertificates(user?.userId ?? ''),
+    queryFn: () => (staff ? resultsApi.getAllCertificates() : resultsApi.getUserCertificates(user!.userId)),
     enabled: Boolean(user?.userId),
   });
 
@@ -143,9 +142,12 @@ export function ResultsPage() {
       key: 'status',
       header: 'Status',
       render: (r) => (
-        <Badge variant={r.status === ResultStatus.Published ? 'primary' : 'warning'}>
-          {ResultStatus[r.status]}
-        </Badge>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Badge variant={r.status === ResultStatus.Published ? 'primary' : 'warning'}>
+            {ResultStatus[r.status]}
+          </Badge>
+          {r.isAwaitingAnswerKey && <Badge variant="info">Awaiting Answer Key</Badge>}
+        </div>
       ),
     },
     {
@@ -154,7 +156,7 @@ export function ResultsPage() {
       className: 'text-right',
       render: (r) => (
         <div className="flex justify-end gap-1.5">
-          {admin && r.isPassed && (
+          {staff && r.isPassed && (
             <Button
               size="xs"
               variant="outline"

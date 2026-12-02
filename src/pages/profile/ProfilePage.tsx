@@ -130,14 +130,20 @@ export function ProfilePage() {
 
   const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      toast.error('Invalid image', 'Please choose a JPG, PNG, GIF, or WEBP photo.');
+      return;
+    }
     setUploadingAvatar(true);
     try {
       const res = await storageApi.uploadProfileImage(file);
-      profileForm.setValue('profilePicture', res.url);
-      toast.success('Photo uploaded', 'Save profile to persist your new avatar URL.');
+      profileForm.setValue('profilePicture', res.url, { shouldDirty: false });
+      await refreshUser();
+      toast.success('Profile photo updated', 'Your new avatar is now live across the platform.');
     } catch (err) {
-      toast.error('Upload unavailable', extractApiError(err).message);
+      toast.error('Upload failed', extractApiError(err).message);
     } finally {
       setUploadingAvatar(false);
     }
@@ -191,7 +197,7 @@ export function ProfilePage() {
                     <label className="mt-2 inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800">
                       <Upload className="h-3.5 w-3.5" />
                       {uploadingAvatar ? 'Uploading...' : 'Upload Avatar'}
-                      <input type="file" accept=".jpg,.jpeg,.png,.webp" onChange={handleAvatarUpload} className="sr-only" />
+                      <input type="file" accept=".jpg,.jpeg,.png,.webp,.gif,image/*" onChange={handleAvatarUpload} className="sr-only" />
                     </label>
                   </div>
                 </div>

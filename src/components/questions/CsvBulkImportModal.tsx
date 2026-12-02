@@ -148,7 +148,7 @@ function parseCsvPreview(text: string, maxPreviewRows = 5): ParsedCsvPreview {
   }
 
   return {
-    headers: ['QuestionText (Col 1)', 'Type (Col 2)', 'Marks (Col 3)', 'CorrectAnswer (Col 4)', 'Difficulty (Col 5)'],
+    headers: ['QuestionText (Col 1)', 'Type (Col 2)', 'Difficulty (Col 3)'],
     rows: records.slice(0, maxPreviewRows),
     totalDataRows: records.length,
   };
@@ -423,12 +423,10 @@ export function CsvBulkImportModal({
               <p><span className="font-mono font-semibold text-indigo-600 dark:text-indigo-400">QuestionText*</span> — Question prompt text (required)</p>
               <p><span className="font-mono font-semibold">Type</span> — MCQ, MultipleCorrect, TrueFalse, Subjective, LongAnswer, CodeEvaluation, FillInTheBlanks</p>
               <p><span className="font-mono font-semibold">OptionA .. OptionF</span> — Answer choices for MCQ / MultipleCorrect / TrueFalse</p>
-              <p><span className="font-mono font-semibold">CorrectAnswer</span> — Option letter (A–F), 1-based index, exact option text, True/False, or text rubric</p>
-              <p><span className="font-mono font-semibold">CorrectOptions</span> — Pipe-separated letters/texts for MultipleCorrect (e.g. <code className="font-mono">A|C</code>)</p>
-              <p><span className="font-mono font-semibold">Marks / NegativeMarks</span> — Positive marks (default 1) and optional penalty</p>
               <p><span className="font-mono font-semibold">Difficulty</span> — Easy, Medium, Hard, or Expert</p>
               <p><span className="font-mono font-semibold">Category / Subject / Topic</span> — Taxonomy names (auto-created hierarchically) or IDs</p>
-              <p><span className="font-mono font-semibold">Explanation / CodeSnippet / Status</span> — Optional explanation, starter code, and Draft/Published</p>
+              <p><span className="font-mono font-semibold">CodeSnippet / ImageUrl / Status</span> — Optional starter code, image URL, and Draft/Published</p>
+              <p className="sm:col-span-2 text-indigo-700 dark:text-indigo-300">Note: Marks, negative marks, and correct answer keys are configured inside Exams (per section + post-exam Answer Key).</p>
             </div>
           </div>
         )}

@@ -7,7 +7,7 @@ import { notificationsApi } from '@/api/notifications.api';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 import { queryKeys } from '@/lib/queryClient';
-import { extractApiError, formatRelativeTime, isAdminRole } from '@/lib/utils';
+import { extractApiError, formatRelativeTime, isAdminRole, isStaffRole } from '@/lib/utils';
 import { sendNotificationSchema, type SendNotificationValues } from '@/schemas/admin.schemas';
 import {
   NotificationCategory,
@@ -34,6 +34,7 @@ export function NotificationsPage() {
   const { user } = useAuth();
   const toast = useToast();
   const queryClient = useQueryClient();
+  const staff = isStaffRole(user?.role);
   const admin = isAdminRole(user?.role);
 
   const [tab, setTab] = useState<'all' | 'unread' | 'preferences'>('all');
@@ -125,8 +126,8 @@ export function NotificationsPage() {
         channels: [NotificationChannel.InApp],
         actionUrl: vals.actionUrl || undefined,
       };
-      if (vals.targetMode === 'role' && admin) {
-        return notificationsApi.sendBulk({ ...payload, role: vals.role });
+      if (vals.targetMode === 'role' && staff) {
+        return notificationsApi.sendBulk({ ...payload, role: vals.role || 'Student' });
       }
       return notificationsApi.send({ ...payload, userId: vals.userId || user?.userId });
     },
@@ -154,7 +155,7 @@ export function NotificationsPage() {
               onClick={() => setComposeOpen(true)}
               leftIcon={<Send className="h-4 w-4" />}
             >
-              {admin ? 'Send / Broadcast' : 'Send Test Alert'}
+              {staff ? 'Send / Broadcast' : 'Send Test Alert'}
             </Button>
             {tab !== 'preferences' && notifications.length > 0 && (
               <>
@@ -344,23 +345,24 @@ export function NotificationsPage() {
           onSubmit={composeForm.handleSubmit((vals) => sendMutation.mutate(vals))}
           className="space-y-4"
         >
-          {admin && (
+          {staff && (
             <Select
               label="Target Audience"
               options={[
                 { label: 'Specific User ID', value: 'user' },
-                { label: 'Broadcast to Role', value: 'role' },
+                { label: 'Broadcast to Role / All', value: 'role' },
               ]}
               {...composeForm.register('targetMode')}
             />
           )}
-          {targetMode === 'role' && admin ? (
+          {targetMode === 'role' && staff ? (
             <Select
-              label="Role"
+              label="Audience"
               options={[
-                { label: 'Student', value: 'Student' },
-                { label: 'Teacher', value: 'Teacher' },
-                { label: 'Admin', value: 'Admin' },
+                { label: 'All Users', value: 'All' },
+                { label: 'All Students', value: 'Student' },
+                { label: 'All Teachers', value: 'Teacher' },
+                ...(admin ? [{ label: 'Admins Only', value: 'Admin' }] : []),
               ]}
               {...composeForm.register('role')}
             />

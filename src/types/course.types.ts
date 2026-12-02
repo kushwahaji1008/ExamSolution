@@ -56,6 +56,7 @@ export interface Course {
 export interface CreateCourseRequest {
   title: string;
   description: string;
+  thumbnailUrl?: string;
   level: CourseLevel;
   coursePrice: number;
 }

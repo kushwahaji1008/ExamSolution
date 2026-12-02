@@ -5,6 +5,7 @@ import { CourseLevel, CurriculumType } from '@/types/course.types';
 export const createCourseSchema = z.object({
   title: z.string().trim().min(3, 'Course title must be at least 3 characters'),
   description: z.string().trim().min(10, 'Description must be at least 10 characters'),
+  thumbnailUrl: z.string().trim().optional(),
   level: z.nativeEnum(CourseLevel),
   coursePrice: z.coerce
     .number()

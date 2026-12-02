@@ -3,7 +3,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
-  CheckCircle2,
   Database,
   Edit3,
   FolderTree,
@@ -66,7 +65,6 @@ export function QuestionBankPage() {
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [options, setOptions] = useState<QuestionOption[]>(defaultOptions);
-  const [correctOptions, setCorrectOptions] = useState<string[]>([]);
   const [deleteTarget, setDeleteTarget] = useState<QuestionDto | null>(null);
 
   const [taxonomyModalOpen, setTaxonomyModalOpen] = useState(false);
@@ -117,14 +115,11 @@ export function QuestionBankPage() {
     defaultValues: {
       questionText: '',
       type: QuestionType.MCQ,
-      marks: 1,
       difficultyId: 'Medium',
       categoryId: '',
       subjectId: '',
       topicId: '',
-      explanation: '',
       codeSnippet: '',
-      correctAnswer: '',
     },
   });
 
@@ -140,18 +135,14 @@ export function QuestionBankPage() {
   const openCreateModal = () => {
     setEditingId(null);
     setOptions(defaultOptions());
-    setCorrectOptions([]);
     reset({
       questionText: '',
       type: QuestionType.MCQ,
-      marks: 1,
       difficultyId: 'Medium',
       categoryId: categoryFilter,
       subjectId: subjectFilter,
       topicId: topicFilter,
-      explanation: '',
       codeSnippet: '',
-      correctAnswer: '',
     });
     setEditorOpen(true);
   };
@@ -161,18 +152,14 @@ export function QuestionBankPage() {
       const full = await questionsApi.getById(q.id);
       setEditingId(full.id);
       setOptions(full.options.length > 0 ? full.options : defaultOptions());
-      setCorrectOptions(full.correctOptions ?? []);
       reset({
         questionText: full.questionText,
         type: full.type,
-        marks: full.marks,
         difficultyId: full.difficultyId || 'Medium',
         categoryId: full.categoryId ?? '',
         subjectId: full.subjectId ?? '',
         topicId: full.topicId ?? '',
-        explanation: full.explanation ?? '',
         codeSnippet: full.codeSnippet ?? '',
-        correctAnswer: full.correctAnswer ?? '',
       });
       setEditorOpen(true);
     } catch (err) {
@@ -190,15 +177,10 @@ export function QuestionBankPage() {
           questionText: vals.questionText,
           type: vals.type,
           options: cleanedOptions,
-          correctOptions,
-          correctAnswer: vals.correctAnswer || null,
-          marks: vals.marks,
-          negativeMarks: vals.negativeMarks ?? null,
           difficultyId: vals.difficultyId,
           categoryId: vals.categoryId || null,
           subjectId: vals.subjectId || null,
           topicId: vals.topicId || null,
-          explanation: vals.explanation || null,
           codeSnippet: vals.codeSnippet || null,
         });
       }
@@ -207,15 +189,10 @@ export function QuestionBankPage() {
         questionText: vals.questionText,
         type: vals.type,
         options: cleanedOptions,
-        correctOptions,
-        correctAnswer: vals.correctAnswer || null,
-        marks: vals.marks,
-        negativeMarks: vals.negativeMarks ?? null,
         difficultyId: vals.difficultyId,
         categoryId: vals.categoryId || null,
         subjectId: vals.subjectId || null,
         topicId: vals.topicId || null,
-        explanation: vals.explanation || null,
         codeSnippet: vals.codeSnippet || null,
       });
     },
@@ -358,16 +335,6 @@ export function QuestionBankPage() {
     });
   }, [questionsQuery.data, statusFilter, search, categoryNameMap, subjectMap, topicMap]);
 
-  const toggleCorrectOption = (optId: string) => {
-    if (selectedType === QuestionType.MultipleCorrect) {
-      setCorrectOptions((prev) =>
-        prev.includes(optId) ? prev.filter((id) => id !== optId) : [...prev, optId],
-      );
-    } else {
-      setCorrectOptions([optId]);
-    }
-  };
-
   const columns: TableColumn<QuestionDto>[] = [
     {
       key: 'text',
@@ -391,11 +358,6 @@ export function QuestionBankPage() {
       key: 'type',
       header: 'Type',
       render: (q) => <Badge variant="neutral">{typeLabels[q.type]}</Badge>,
-    },
-    {
-      key: 'marks',
-      header: 'Marks',
-      render: (q) => <span className="font-semibold">{q.marks}</span>,
     },
     {
       key: 'status',
@@ -610,7 +572,7 @@ export function QuestionBankPage() {
             {...register('questionText')}
           />
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Select
               label="Question Type"
               options={Object.entries(typeLabels).map(([val, label]) => ({
@@ -628,14 +590,6 @@ export function QuestionBankPage() {
                 { label: 'Expert', value: 'Expert' },
               ]}
               {...register('difficultyId')}
-            />
-            <Input
-              label="Marks"
-              type="number"
-              step="0.5"
-              min={0.5}
-              error={errors.marks?.message}
-              {...register('marks')}
             />
           </div>
 
@@ -707,9 +661,14 @@ export function QuestionBankPage() {
           {needsOptions ? (
             <div className="space-y-2 rounded-xl border border-slate-200 p-4 dark:border-slate-700">
               <div className="flex items-center justify-between">
-                <p className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
-                  Options (Click check to mark correct)
-                </p>
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
+                    Answer Choices
+                  </p>
+                  <p className="text-[11px] text-slate-500">
+                    Correct options, section marks &amp; negative marks are set inside the Exam (Answer Key uploaded post-exam).
+                  </p>
+                </div>
                 <Button
                   type="button"
                   size="xs"
@@ -720,51 +679,36 @@ export function QuestionBankPage() {
                   Option
                 </Button>
               </div>
-              {options.map((opt, idx) => {
-                const isCorrect = correctOptions.includes(opt.id);
-                return (
-                  <div key={opt.id} className="flex items-center gap-2">
+              {options.map((opt, idx) => (
+                <div key={opt.id} className="flex items-center gap-2">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                    {idx < 26 ? String.fromCharCode(65 + idx) : idx + 1}
+                  </span>
+                  <Input
+                    placeholder={`Option ${idx + 1}`}
+                    value={opt.text}
+                    onChange={(e) =>
+                      setOptions((prev) =>
+                        prev.map((o) => (o.id === opt.id ? { ...o, text: e.target.value } : o)),
+                      )
+                    }
+                  />
+                  {options.length > 2 && (
                     <button
                       type="button"
-                      onClick={() => toggleCorrectOption(opt.id)}
-                      className={
-                        isCorrect
-                          ? 'flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-emerald-600 text-white'
-                          : 'flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-slate-200 text-slate-400 hover:text-emerald-600 dark:border-slate-700'
-                      }
-                      title="Mark as correct option"
+                      onClick={() => setOptions((prev) => prev.filter((o) => o.id !== opt.id))}
+                      className="cursor-pointer p-1.5 text-slate-400 hover:text-rose-600"
                     >
-                      <CheckCircle2 className="h-4 w-4" />
+                      <Trash2 className="h-4 w-4" />
                     </button>
-                    <Input
-                      placeholder={`Option ${idx + 1}`}
-                      value={opt.text}
-                      onChange={(e) =>
-                        setOptions((prev) =>
-                          prev.map((o) => (o.id === opt.id ? { ...o, text: e.target.value } : o)),
-                        )
-                      }
-                    />
-                    {options.length > 2 && (
-                      <button
-                        type="button"
-                        onClick={() => setOptions((prev) => prev.filter((o) => o.id !== opt.id))}
-                        className="cursor-pointer p-1.5 text-slate-400 hover:text-rose-600"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
+                  )}
+                </div>
+              ))}
             </div>
           ) : (
-            <Textarea
-              label="Reference / Expected Answer"
-              rows={2}
-              placeholder="Expected answer or grading rubric..."
-              {...register('correctAnswer')}
-            />
+            <p className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-500 dark:border-slate-800 dark:bg-slate-900/50 dark:text-slate-400">
+              Marks, negative marks, and reference answers are managed per exam section &amp; during grading.
+            </p>
           )}
 
           {selectedType === QuestionType.CodeEvaluation && (
@@ -776,13 +720,6 @@ export function QuestionBankPage() {
               {...register('codeSnippet')}
             />
           )}
-
-          <Textarea
-            label="Explanation (Optional)"
-            rows={2}
-            placeholder="Shown to reviewers / after grading..."
-            {...register('explanation')}
-          />
         </form>
       </Modal>
 

@@ -35,7 +35,6 @@ export interface QuestionDto {
   questionText: string;
   type: QuestionType;
   options: QuestionOption[];
-  marks: number;
   difficultyId: string;
   categoryId?: string | null;
   subjectId?: string | null;
@@ -50,14 +49,10 @@ export interface QuestionDto {
 }
 
 export interface QuestionWithAnswer extends QuestionDto {
-  correctAnswer?: string | null;
-  correctOptions: string[];
-  explanation?: string | null;
   reviewHistory: ReviewLog[];
 }
 
 export interface QuestionEntity extends QuestionWithAnswer {
-  negativeMarks?: number | null;
   createdBy: string;
   updatedBy?: string | null;
   updatedAt?: string | null;
@@ -68,15 +63,10 @@ export interface CreateQuestionRequest {
   questionText: string;
   type: QuestionType;
   options: QuestionOption[];
-  correctAnswer?: string | null;
-  correctOptions: string[];
-  marks: number;
-  negativeMarks?: number | null;
   difficultyId: string;
   categoryId?: string | null;
   subjectId?: string | null;
   topicId?: string | null;
-  explanation?: string | null;
   imageUrl?: string | null;
   codeSnippet?: string | null;
 }

@@ -24,6 +24,8 @@ import { Modal } from '@/components/ui/Modal';
 import { CardGridSkeleton } from '@/components/ui/Skeleton';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorBanner } from '@/components/ui/ErrorBanner';
+import { ThumbnailImage } from '@/components/ui/ThumbnailImage';
+import { ThumbnailField } from '@/components/ui/ThumbnailField';
 
 export function VideoCoursesPage() {
   const { user } = useAuth();
@@ -38,6 +40,7 @@ export function VideoCoursesPage() {
 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
+  const [thumbnailUrl, setThumbnailUrl] = useState('');
   const [category, setCategory] = useState<VideoCourseCategory>(VideoCourseCategory.Programming);
   const [level, setLevel] = useState<VideoCourseLevel>(VideoCourseLevel.Beginner);
 
@@ -56,6 +59,7 @@ export function VideoCoursesPage() {
       videosApi.createCourse({
         title,
         description,
+        thumbnailUrl: thumbnailUrl.trim() || undefined,
         category,
         level,
         isFree: true,
@@ -64,6 +68,7 @@ export function VideoCoursesPage() {
       toast.success('Video course created');
       setTitle('');
       setDescription('');
+      setThumbnailUrl('');
       setCreateOpen(false);
       queryClient.invalidateQueries({ queryKey: ['videos'] });
     },
@@ -134,8 +139,11 @@ export function VideoCoursesPage() {
       ) : (
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {list.map((vc) => (
-            <Card key={vc.id} className="flex flex-col justify-between">
-              <CardBody className="flex h-full flex-col justify-between">
+            <Card key={vc.id} className="flex flex-col justify-between overflow-hidden">
+              <div className="h-36 w-full overflow-hidden bg-slate-100 dark:bg-slate-800">
+                <ThumbnailImage src={vc.thumbnailUrl} alt={vc.title} kind="video" />
+              </div>
+              <CardBody className="flex flex-1 flex-col justify-between">
                 <div>
                   <div className="flex items-center justify-between gap-2">
                     <Badge variant="primary">{VideoCourseCategory[vc.category]}</Badge>
@@ -213,6 +221,12 @@ export function VideoCoursesPage() {
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             rows={3}
+          />
+          <ThumbnailField
+            label="Video Course Thumbnail (Optional — uses default image if omitted)"
+            kind="video"
+            value={thumbnailUrl}
+            onChange={setThumbnailUrl}
           />
           <div className="grid grid-cols-2 gap-4">
             <Select

@@ -17,6 +17,7 @@ import { Modal } from '@/components/ui/Modal';
 import { Tabs } from '@/components/ui/Tabs';
 import { CardGridSkeleton } from '@/components/ui/Skeleton';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { ThumbnailImage } from '@/components/ui/ThumbnailImage';
 
 export function LiveClassesPage() {
   const { user } = useAuth();
@@ -114,8 +115,11 @@ export function LiveClassesPage() {
       ) : (
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {list.map((lc) => (
-            <Card key={lc.id}>
-              <CardBody className="flex h-full flex-col justify-between">
+            <Card key={lc.id} className="overflow-hidden">
+              <div className="h-32 w-full overflow-hidden bg-slate-100 dark:bg-slate-800">
+                <ThumbnailImage src={undefined} alt={lc.lessonId} kind="live" />
+              </div>
+              <CardBody className="flex h-[calc(100%-8rem)] flex-col justify-between">
                 <div>
                   <div className="flex items-center justify-between">
                     <Badge variant={lc.status === LiveClassStatus.Live ? 'danger' : 'primary'}>

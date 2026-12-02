@@ -24,6 +24,8 @@ import { Tabs } from '@/components/ui/Tabs';
 import { CardGridSkeleton } from '@/components/ui/Skeleton';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorBanner } from '@/components/ui/ErrorBanner';
+import { ThumbnailImage } from '@/components/ui/ThumbnailImage';
+import { ThumbnailField } from '@/components/ui/ThumbnailField';
 
 const levelLabels: Record<CourseLevel, string> = {
   [CourseLevel.Beginner]: 'Beginner',
@@ -72,6 +74,8 @@ export function CoursesPage() {
 
   const {
     register,
+    watch,
+    setValue,
     handleSubmit,
     reset,
     formState: { errors },
@@ -80,6 +84,7 @@ export function CoursesPage() {
     defaultValues: {
       title: '',
       description: '',
+      thumbnailUrl: '',
       level: CourseLevel.Beginner,
       coursePrice: 0,
     },
@@ -210,8 +215,11 @@ export function CoursesPage() {
             const totalItems = course.sections.reduce((sum, s) => sum + s.items.length, 0);
 
             return (
-              <Card key={course.courseId} className="flex flex-col justify-between transition-all hover:border-indigo-300 dark:hover:border-indigo-700">
-                <CardBody className="flex h-full flex-col justify-between">
+              <Card key={course.courseId} className="flex flex-col justify-between overflow-hidden transition-all hover:border-indigo-300 dark:hover:border-indigo-700">
+                <div className="h-36 w-full overflow-hidden bg-slate-100 dark:bg-slate-800">
+                  <ThumbnailImage src={course.thumbnailUrl} alt={course.title} kind="course" />
+                </div>
+                <CardBody className="flex flex-1 flex-col justify-between">
                   <div>
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <Badge variant="neutral">{course.courseId}</Badge>
@@ -305,6 +313,12 @@ export function CoursesPage() {
             rows={4}
             error={errors.description?.message}
             {...register('description')}
+          />
+          <ThumbnailField
+            label="Course Thumbnail (Optional — default image used if omitted)"
+            kind="course"
+            value={watch('thumbnailUrl')}
+            onChange={(url) => setValue('thumbnailUrl', url, { shouldDirty: true })}
           />
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Select

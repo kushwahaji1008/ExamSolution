@@ -8,12 +8,36 @@ export enum ResultStatus {
 
 export interface QuestionGrade {
   questionId: string;
+  sectionId?: string;
+  sectionTitle?: string;
+  sectionOrderIndex?: number;
+  marksPerQuestion?: number;
+  negativeMarksPerQuestion?: number;
   score: number;
   maxScore: number;
   isCorrect: boolean;
+  attempted?: boolean;
   needsManualGrading: boolean;
   evaluatorId?: string | null;
   overrideReason?: string | null;
+}
+
+export interface SectionGrade {
+  sectionId: string;
+  sectionTitle: string;
+  orderIndex: number;
+  marksPerQuestion: number;
+  negativeMarksPerQuestion: number;
+  totalQuestions: number;
+  attemptedQuestions: number;
+  correctCount: number;
+  wrongCount: number;
+  unattemptedCount: number;
+  positiveScore: number;
+  negativeDeduction: number;
+  totalScore: number;
+  maxScore: number;
+  percentage: number;
 }
 
 export interface ExamResult {
@@ -22,12 +46,14 @@ export interface ExamResult {
   examId: string;
   userId: string;
   status: ResultStatus;
+  isAwaitingAnswerKey?: boolean;
   totalScore: number;
   maxScore: number;
   passingScore: number;
   isPassed: boolean;
   percentage: number;
   breakdown: QuestionGrade[];
+  sectionBreakdown?: SectionGrade[];
   calculatedAt?: string | null;
   finalizedAt?: string | null;
   publishedAt?: string | null;

@@ -46,6 +46,28 @@ export interface ApplyReferralResponse {
   balance: number;
 }
 
+export interface AdminUserWalletResponse {
+  userId: string;
+  balance: number;
+  updatedAt?: string;
+  totalTransactions: number;
+  transactions: WalletTransaction[];
+}
+
+export interface AdminCreditCoinsRequest {
+  userId: string;
+  amount: number;
+  reason: string;
+  idempotencyKey?: string;
+}
+
+export interface AdminCreditCoinsResponse {
+  message: string;
+  userId: string;
+  creditedAmount: number;
+  balance: number;
+}
+
 export const walletApi = {
   getBalance: async (): Promise<{ balance: number; updatedAt?: string }> => {
     const { data } = await apiClient.get<{ balance: number; updatedAt?: string }>('/api/v1/Wallet/balance');
@@ -76,6 +98,28 @@ export const walletApi = {
     const { data } = await apiClient.post<ApplyReferralResponse>('/api/v1/Wallet/referral/apply', {
       referralCode,
     });
+    return data;
+  },
+
+  adminGetUserWallet: async (
+    userId: string,
+    page = 1,
+    pageSize = 20,
+  ): Promise<AdminUserWalletResponse> => {
+    const { data } = await apiClient.get<AdminUserWalletResponse>(
+      `/api/v1/Wallet/admin/user/${encodeURIComponent(userId)}`,
+      { params: { page, pageSize } },
+    );
+    return data;
+  },
+
+  adminCreditCoins: async (
+    payload: AdminCreditCoinsRequest,
+  ): Promise<AdminCreditCoinsResponse> => {
+    const { data } = await apiClient.post<AdminCreditCoinsResponse>(
+      '/api/v1/Wallet/admin/credit',
+      payload,
+    );
     return data;
   },
 };
