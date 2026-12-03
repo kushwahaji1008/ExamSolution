@@ -8,12 +8,15 @@ import {
   Database,
   Eye,
   GraduationCap,
+  HelpCircle,
+  Layers,
   LayoutDashboard,
   PanelLeftClose,
   PanelLeftOpen,
   PlaySquare,
   Radio,
   ShieldAlert,
+  Trophy,
   UserCog,
   Users,
   Wallet,
@@ -57,9 +60,10 @@ export function Sidebar({
     {
       heading: 'Assessments',
       items: [
-        { label: 'Exams & Series', to: '/exams', icon: ClipboardCheck, visible: true },
+        { label: staff ? 'Exams & Series' : 'Exam Series', to: '/exams', icon: staff ? ClipboardCheck : Layers, visible: true },
         { label: 'Question Bank', to: '/question-bank', icon: Database, visible: staff },
         { label: 'Results & Certs', to: '/results', icon: Award, visible: true },
+        { label: 'Ranks & Top 15', to: '/ranks', icon: Trophy, visible: true },
         { label: 'Proctoring', to: '/proctoring', icon: Eye, visible: staff },
       ],
     },
@@ -73,10 +77,11 @@ export function Sidebar({
       ],
     },
     {
-      heading: 'Administration',
+      heading: 'Administration & Help',
       items: [
         { label: 'User Management', to: '/admin/users', icon: Users, visible: admin },
         { label: 'Verify Certificate', to: '/verify-certificate', icon: ShieldAlert, visible: true },
+        { label: 'Contact & Requests', to: '/contact', icon: HelpCircle, visible: true },
       ],
     },
   ];

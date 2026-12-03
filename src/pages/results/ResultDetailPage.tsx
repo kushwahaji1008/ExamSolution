@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Award, CheckCircle2, Edit3, Globe, Lock } from 'lucide-react';
+import { Award, CheckCircle2, Edit3, Globe, Lock, Trophy } from 'lucide-react';
 import { resultsApi } from '@/api/results.api';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
@@ -95,37 +95,46 @@ export function ResultDetailPage() {
         title={`Exam Result · ${res.examId}`}
         description={`Candidate ${res.userId} · Attempt ${res.attemptId}`}
         actions={
-          staff && (
-            <>
-              <Button size="sm" variant="outline" onClick={() => lifecycleMutation.mutate('calculate')}>
-                Recalculate
-              </Button>
-              {res.status !== ResultStatus.Finalized && res.status !== ResultStatus.Published && (
-                <Button size="sm" variant="outline" onClick={() => lifecycleMutation.mutate('finalize')} leftIcon={<Lock className="h-3.5 w-3.5" />}>
-                  Finalize
+          <>
+            {res.status === ResultStatus.Published && !res.isAwaitingAnswerKey && (
+              <Link to={`/ranks?examId=${res.examId}`}>
+                <Button size="sm" variant="outline" leftIcon={<Trophy className="h-3.5 w-3.5 text-amber-500" />}>
+                  Rank &amp; Top 15
                 </Button>
-              )}
-              {res.status === ResultStatus.Finalized && (
-                <Button size="sm" variant="outline" onClick={() => lifecycleMutation.mutate('unfinalize')}>
-                  Unfinalize
+              </Link>
+            )}
+            {staff && (
+              <>
+                <Button size="sm" variant="outline" onClick={() => lifecycleMutation.mutate('calculate')}>
+                  Recalculate
                 </Button>
-              )}
-              {res.status !== ResultStatus.Published ? (
-                <Button size="sm" variant="success" onClick={() => lifecycleMutation.mutate('publish')} leftIcon={<Globe className="h-3.5 w-3.5" />}>
-                  Publish
-                </Button>
-              ) : (
-                <Button size="sm" variant="outline" onClick={() => lifecycleMutation.mutate('unpublish')}>
-                  Unpublish
-                </Button>
-              )}
-              {staff && res.isPassed && (
-                <Button size="sm" onClick={() => certMutation.mutate()} leftIcon={<Award className="h-3.5 w-3.5" />}>
-                  Generate Certificate
-                </Button>
-              )}
-            </>
-          )
+                {res.status !== ResultStatus.Finalized && res.status !== ResultStatus.Published && (
+                  <Button size="sm" variant="outline" onClick={() => lifecycleMutation.mutate('finalize')} leftIcon={<Lock className="h-3.5 w-3.5" />}>
+                    Finalize
+                  </Button>
+                )}
+                {res.status === ResultStatus.Finalized && (
+                  <Button size="sm" variant="outline" onClick={() => lifecycleMutation.mutate('unfinalize')}>
+                    Unfinalize
+                  </Button>
+                )}
+                {res.status !== ResultStatus.Published ? (
+                  <Button size="sm" variant="success" onClick={() => lifecycleMutation.mutate('publish')} leftIcon={<Globe className="h-3.5 w-3.5" />}>
+                    Publish
+                  </Button>
+                ) : (
+                  <Button size="sm" variant="outline" onClick={() => lifecycleMutation.mutate('unpublish')}>
+                    Unpublish
+                  </Button>
+                )}
+                {staff && res.isPassed && (
+                  <Button size="sm" onClick={() => certMutation.mutate()} leftIcon={<Award className="h-3.5 w-3.5" />}>
+                    Generate Certificate
+                  </Button>
+                )}
+              </>
+            )}
+          </>
         }
       />
 

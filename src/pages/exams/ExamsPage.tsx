@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
+  ArrowRight,
   Calendar,
   CheckCircle2,
   ClipboardCheck,
@@ -17,13 +18,13 @@ import {
   Shield,
   Sparkles,
   Trash2,
-  X,
 } from 'lucide-react';
 import { enrollmentApi } from '@/api/enrollment.api';
 import { examsApi } from '@/api/exams.api';
 import { walletApi } from '@/api/wallet.api';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
+import { useDebounce } from '@/hooks/useDebounce';
 import { queryKeys } from '@/lib/queryClient';
 import { extractApiError, formatCoins, formatDate, isAdminRole, isStaffRole } from '@/lib/utils';
 import { createExamSeriesSchema, type CreateExamSeriesFormValues } from '@/schemas/exam.schemas';
@@ -45,6 +46,7 @@ import { ErrorBanner } from '@/components/ui/ErrorBanner';
 import { ThumbnailImage } from '@/components/ui/ThumbnailImage';
 import { ThumbnailField } from '@/components/ui/ThumbnailField';
 import { AutoGenerateExamModal } from '@/components/exams/AutoGenerateExamModal';
+import { SeoHead } from '@/components/seo/SeoHead';
 
 const examStatusBadge = (status: ExamStatus) => {
   switch (status) {
@@ -64,15 +66,16 @@ const examStatusBadge = (status: ExamStatus) => {
 };
 
 export function ExamsPage() {
-  const { user } = useAuth();
+  const { user, isAuthenticated } = useAuth();
   const navigate = useNavigate();
   const toast = useToast();
   const queryClient = useQueryClient();
   const staff = isStaffRole(user?.role);
   const admin = isAdminRole(user?.role);
 
-  const [tab, setTab] = useState<'all' | 'active' | 'upcoming' | 'series'>('all');
+  const [tab, setTab] = useState<'series' | 'enrolled' | 'manage-exams'>('series');
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebounce(search, 250);
   const [typeFilter, setTypeFilter] = useState('');
 
   const [seriesModalOpen, setSeriesModalOpen] = useState(false);
@@ -83,42 +86,27 @@ export function ExamsPage() {
   const [selectedExamToLink, setSelectedExamToLink] = useState('');
   const [seriesToBuy, setSeriesToBuy] = useState<ExamSeries | null>(null);
 
-  const myExamsQuery = useQuery({
-    queryKey: queryKeys.exams.myPurchases,
-    queryFn: enrollmentApi.getMyExams,
-    enabled: !staff,
-  });
-
   const mySeriesQuery = useQuery({
     queryKey: queryKeys.exams.mySeries,
     queryFn: enrollmentApi.getMySeries,
-    enabled: !staff,
+    enabled: isAuthenticated && !staff,
   });
 
   const walletQuery = useQuery({
     queryKey: queryKeys.wallet.balance,
     queryFn: walletApi.getBalance,
-    enabled: !staff,
+    enabled: isAuthenticated && !staff,
   });
 
   const allExamsQuery = useQuery({
     queryKey: queryKeys.exams.all,
     queryFn: examsApi.getAll,
-  });
-
-  const activeExamsQuery = useQuery({
-    queryKey: queryKeys.exams.active,
-    queryFn: examsApi.getActive,
-  });
-
-  const upcomingExamsQuery = useQuery({
-    queryKey: queryKeys.exams.upcoming,
-    queryFn: examsApi.getUpcoming,
+    enabled: staff,
   });
 
   const seriesQuery = useQuery({
-    queryKey: queryKeys.exams.series,
-    queryFn: examsApi.getAllSeries,
+    queryKey: ['exam-series', 'all', debouncedSearch.trim()],
+    queryFn: () => examsApi.searchSeries(debouncedSearch),
   });
 
   const seriesForm = useForm<CreateExamSeriesFormValues>({
@@ -186,7 +174,7 @@ export function ExamsPage() {
       seriesForm.reset();
       setEditingSeries(null);
       setSeriesModalOpen(false);
-      queryClient.invalidateQueries({ queryKey: queryKeys.exams.series });
+      queryClient.invalidateQueries({ queryKey: ['exam-series'] });
     },
     onError: (err) => toast.error('Failed to save series', extractApiError(err).message),
   });
@@ -196,7 +184,7 @@ export function ExamsPage() {
       publish ? examsApi.publishSeries(seriesId) : examsApi.unpublishSeries(seriesId),
     onSuccess: (_, vars) => {
       toast.success(vars.publish ? 'Exam series published' : 'Exam series unpublished');
-      queryClient.invalidateQueries({ queryKey: queryKeys.exams.series });
+      queryClient.invalidateQueries({ queryKey: ['exam-series'] });
     },
     onError: (err) => toast.error('Status update failed', extractApiError(err).message),
   });
@@ -206,7 +194,7 @@ export function ExamsPage() {
     onSuccess: () => {
       toast.success('Exam series deleted');
       setSeriesToDelete(null);
-      queryClient.invalidateQueries({ queryKey: queryKeys.exams.series });
+      queryClient.invalidateQueries({ queryKey: ['exam-series'] });
     },
     onError: (err) => toast.error('Delete failed', extractApiError(err).message),
   });
@@ -218,19 +206,9 @@ export function ExamsPage() {
       toast.success('Exam added to series', res.message);
       setLinkExamModalSeriesId(null);
       setSelectedExamToLink('');
-      queryClient.invalidateQueries({ queryKey: queryKeys.exams.series });
+      queryClient.invalidateQueries({ queryKey: ['exam-series'] });
     },
     onError: (err) => toast.error('Could not add exam', extractApiError(err).message),
-  });
-
-  const removeExamFromSeriesMutation = useMutation({
-    mutationFn: ({ seriesId, examId }: { seriesId: string; examId: string }) =>
-      examsApi.removeExamFromSeries(seriesId, examId),
-    onSuccess: () => {
-      toast.success('Exam removed from series');
-      queryClient.invalidateQueries({ queryKey: queryKeys.exams.series });
-    },
-    onError: (err) => toast.error('Could not remove exam', extractApiError(err).message),
   });
 
   const buySeriesMutation = useMutation({
@@ -240,7 +218,7 @@ export function ExamsPage() {
       setSeriesToBuy(null);
       queryClient.invalidateQueries({ queryKey: ['wallet'] });
       queryClient.invalidateQueries({ queryKey: queryKeys.exams.mySeries });
-      queryClient.invalidateQueries({ queryKey: queryKeys.exams.myPurchases });
+      queryClient.invalidateQueries({ queryKey: ['exam-series'] });
     },
     onError: (err) => toast.error('Purchase failed', extractApiError(err).message),
   });
@@ -250,48 +228,84 @@ export function ExamsPage() {
     [mySeriesQuery.data],
   );
 
-  const ownedExamIds = useMemo(() => {
-    const ids = new Set((myExamsQuery.data ?? []).map((e) => e.examId));
-    (seriesQuery.data ?? []).forEach((ser) => {
-      if (ownedSeriesIds.has(ser.seriesId)) {
-        ser.examIds.forEach((eid) => ids.add(eid));
-      }
-    });
-    return ids;
-  }, [myExamsQuery.data, seriesQuery.data, ownedSeriesIds]);
+  const visibleSeries = useMemo(() => {
+    const all = seriesQuery.data ?? [];
+    const base = tab === 'enrolled' ? all.filter((s) => ownedSeriesIds.has(s.seriesId)) : all;
+    if (!search.trim()) return base;
+    const q = search.trim().toLowerCase();
+    return base.filter(
+      (s) =>
+        s.title.toLowerCase().includes(q) ||
+        s.seriesId.toLowerCase().includes(q) ||
+        (s.id ?? '').toLowerCase().includes(q) ||
+        (s.description ?? '').toLowerCase().includes(q),
+    );
+  }, [seriesQuery.data, tab, ownedSeriesIds, search]);
 
-  const activeList: ExamDto[] = useMemo(() => {
-    const source =
-      tab === 'active'
-        ? activeExamsQuery.data ?? []
-        : tab === 'upcoming'
-          ? upcomingExamsQuery.data ?? []
-          : allExamsQuery.data ?? [];
+  const enrolledSeriesCount = useMemo(
+    () => (seriesQuery.data ?? []).filter((s) => ownedSeriesIds.has(s.seriesId)).length,
+    [seriesQuery.data, ownedSeriesIds],
+  );
 
+  const staffExamList: ExamDto[] = useMemo(() => {
+    if (!staff) return [];
+    const source = allExamsQuery.data ?? [];
     return source.filter((exam) => {
       if (typeFilter !== '' && exam.type !== Number(typeFilter)) return false;
       if (search.trim()) {
-        const q = search.toLowerCase();
+        const q = search.trim().toLowerCase();
         const matches =
           exam.title.toLowerCase().includes(q) ||
           exam.examId.toLowerCase().includes(q) ||
-          exam.description.toLowerCase().includes(q);
+          (exam.description ?? '').toLowerCase().includes(q);
         if (!matches) return false;
       }
       return true;
     });
-  }, [tab, allExamsQuery.data, activeExamsQuery.data, upcomingExamsQuery.data, typeFilter, search]);
+  }, [staff, allExamsQuery.data, typeFilter, search]);
 
-  const isLoading =
-    tab === 'series'
-      ? seriesQuery.isLoading
-      : allExamsQuery.isLoading || activeExamsQuery.isLoading || upcomingExamsQuery.isLoading;
+  const seriesTabItems = staff
+    ? [
+        { id: 'series' as const, label: 'Exam Series', count: seriesQuery.data?.length ?? 0 },
+        { id: 'manage-exams' as const, label: 'Manage Exams (For Linking)', count: allExamsQuery.data?.length ?? 0 },
+      ]
+    : isAuthenticated
+      ? [
+          { id: 'series' as const, label: 'All Exam Series', count: seriesQuery.data?.length ?? 0 },
+          { id: 'enrolled' as const, label: 'Enrolled Exam Series', count: enrolledSeriesCount },
+        ]
+      : [{ id: 'series' as const, label: 'All Exam Series', count: seriesQuery.data?.length ?? 0 }];
+
+  const isLoading = tab === 'manage-exams' ? allExamsQuery.isLoading : seriesQuery.isLoading;
 
   return (
     <div className="space-y-6">
+      <SeoHead
+        title="Exam Series & Practice Tracks | ExamSolution"
+        description="Browse and enroll in Exam Series by name or Series ID. Click any Exam Series to open all structured mock tests and assessments inside."
+        keywords="exam series, mock tests, test series, practice exams, EXS exam bundle"
+        canonicalPath="/exams"
+        structuredData={{
+          '@context': 'https://schema.org',
+          '@type': 'ItemList',
+          name: 'ExamSolution Exam Series Catalog',
+          numberOfItems: visibleSeries.length,
+          itemListElement: visibleSeries.slice(0, 20).map((s, idx) => ({
+            '@type': 'ListItem',
+            position: idx + 1,
+            name: `${s.title} (${s.seriesId})`,
+            url: typeof window !== 'undefined' ? `${window.location.origin}/exams/series/${s.seriesId}` : `/exams/series/${s.seriesId}`,
+          })),
+        }}
+      />
+
       <PageHeader
-        title="Exams & Test Series"
-        description="Manage assessments, launch active exams, or bundle exams into structured series."
+        title="Exam Series"
+        description={
+          staff
+            ? 'Create Exam Series bundles, search series by name or ID, and link exams to Courses or Series.'
+            : 'Explore structured Exam Series by name or ID, manage your enrolled series, and click any series to open all exams inside.'
+        }
         actions={
           staff && (
             <>
@@ -318,25 +332,20 @@ export function ExamsPage() {
       />
 
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <Tabs
-          activeTab={tab}
-          onChange={setTab}
-          tabs={[
-            { id: 'all', label: 'All Visible', count: allExamsQuery.data?.length ?? 0 },
-            { id: 'active', label: 'Active Now', count: activeExamsQuery.data?.length ?? 0 },
-            { id: 'upcoming', label: 'Upcoming', count: upcomingExamsQuery.data?.length ?? 0 },
-            { id: 'series', label: 'Exam Series', count: seriesQuery.data?.length ?? 0 },
-          ]}
-        />
+        <Tabs activeTab={tab} onChange={setTab} tabs={seriesTabItems} />
 
-        {tab !== 'series' && (
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-            <Input
-              placeholder="Search exams..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              leftIcon={<Search className="h-4 w-4" />}
-            />
+        <div className={tab === 'manage-exams' ? 'grid grid-cols-1 gap-2.5 sm:grid-cols-2' : 'w-full lg:w-80'}>
+          <Input
+            placeholder={
+              tab === 'manage-exams'
+                ? 'Search exams by title or ID...'
+                : 'Search exam series by name or ID (EXS-...)...'
+            }
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            leftIcon={<Search className="h-4 w-4" />}
+          />
+          {tab === 'manage-exams' && (
             <Select
               value={typeFilter}
               onChange={(e) => setTypeFilter(e.target.value)}
@@ -348,205 +357,213 @@ export function ExamsPage() {
                 { label: 'Code Evaluation', value: ExamType.CodeEvaluation },
               ]}
             />
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
-      {allExamsQuery.isError && (
-        <ErrorBanner error={allExamsQuery.error} onRetry={() => allExamsQuery.refetch()} />
+      {seriesQuery.isError && (
+        <ErrorBanner error={seriesQuery.error} onRetry={() => seriesQuery.refetch()} />
       )}
 
       {isLoading ? (
         <CardGridSkeleton count={6} />
-      ) : tab === 'series' ? (
-        (seriesQuery.data ?? []).length === 0 ? (
+      ) : tab !== 'manage-exams' ? (
+        visibleSeries.length === 0 ? (
           <EmptyState
             icon={<Layers className="h-6 w-6" />}
-            title="No exam series created yet"
-            description="Group multiple exams into an Exam Series bundle."
+            title={
+              tab === 'enrolled'
+                ? 'No enrolled exam series yet'
+                : 'No matching exam series found'
+            }
+            description={
+              tab === 'enrolled'
+                ? 'Browse Exam Series and enroll to unlock all exams inside them.'
+                : search.trim()
+                  ? `No exam series matched "${search}". Try another title or EXS ID.`
+                  : 'Exam series will appear here once published.'
+            }
             action={
-              staff && (
+              tab === 'enrolled' ? (
+                <Button variant="outline" onClick={() => setTab('series')}>
+                  Browse Exam Series
+                </Button>
+              ) : staff ? (
                 <Button onClick={openCreateSeriesModal} leftIcon={<Plus className="h-4 w-4" />}>
                   Create Exam Series
                 </Button>
-              )
+              ) : undefined
             }
           />
         ) : (
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {(seriesQuery.data ?? []).map((series) => {
+            {visibleSeries.map((series) => {
               const effectivePrice =
                 series.discountPrice > 0 && series.discountPrice < series.price
                   ? series.discountPrice
                   : series.price;
               const isOwned = ownedSeriesIds.has(series.seriesId);
               const canManageSeries = admin || (staff && series.createdBy === user?.userId);
-              return (
-              <Card key={series.seriesId} className="overflow-hidden">
-                <div className="h-36 w-full overflow-hidden bg-slate-100 dark:bg-slate-800">
-                  <ThumbnailImage src={series.thumbnailUrl} alt={series.title} kind="series" />
-                </div>
-                <CardBody className="flex h-[calc(100%-9rem)] flex-col justify-between">
-                  <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <Badge variant="info">{series.seriesId}</Badge>
-                        {staff && (
-                          <Badge variant={series.isPublished ? 'success' : 'warning'}>
-                            {series.isPublished ? 'Published' : 'Draft'}
-                          </Badge>
-                        )}
-                        {isOwned && (
-                          <Badge variant="success">
-                            <CheckCircle2 className="h-3 w-3" />
-                            Owned
-                          </Badge>
-                        )}
-                      </div>
-                      <span className="inline-flex items-center gap-1 text-sm font-bold text-slate-900 dark:text-white">
-                        <Coins className="h-3.5 w-3.5 text-amber-500" />
-                        {formatCoins(effectivePrice)}
-                      </span>
-                    </div>
-                    <h3 className="mt-3 text-lg font-bold text-slate-900 dark:text-white">
-                      {series.title}
-                    </h3>
-                    <p className="mt-1.5 text-sm text-slate-600 dark:text-slate-400">
-                      {series.description || 'Multi-exam preparation series.'}
-                    </p>
-                    <div className="mt-4 flex flex-wrap gap-1.5">
-                      {series.examIds.length === 0 ? (
-                        <span className="text-xs text-slate-400">No exams linked yet</span>
-                      ) : (
-                        series.examIds.map((exId) => (
-                          <div key={exId} className="inline-flex items-center gap-0.5 rounded-full bg-indigo-50 pr-1 dark:bg-indigo-950/50">
-                            <Link to={`/exams/${exId}`}>
-                              <Badge variant="primary" className="cursor-pointer hover:opacity-80">
-                                {exId}
-                              </Badge>
-                            </Link>
-                            {canManageSeries && (
-                              <button
-                                type="button"
-                                title="Remove exam from series"
-                                onClick={() =>
-                                  removeExamFromSeriesMutation.mutate({
-                                    seriesId: series.seriesId,
-                                    examId: exId,
-                                  })
-                                }
-                                className="cursor-pointer rounded-full p-0.5 text-slate-400 hover:bg-rose-100 hover:text-rose-600 dark:hover:bg-rose-950"
-                              >
-                                <X className="h-3 w-3" />
-                              </button>
-                            )}
-                          </div>
-                        ))
-                      )}
-                    </div>
-                  </div>
 
-                  {canManageSeries ? (
-                    <div className="mt-5 space-y-2 border-t border-slate-100 pt-3 dark:border-slate-800">
-                      <div className="grid grid-cols-2 gap-2">
-                        <Button
-                          size="xs"
-                          variant="outline"
-                          onClick={() => openEditSeriesModal(series)}
-                          leftIcon={<Edit3 className="h-3.5 w-3.5" />}
-                        >
-                          Edit
-                        </Button>
-                        <Button
-                          size="xs"
-                          variant={series.isPublished ? 'outline' : 'success'}
-                          onClick={() =>
-                            togglePublishSeriesMutation.mutate({
-                              seriesId: series.seriesId,
-                              publish: !series.isPublished,
-                            })
-                          }
-                          leftIcon={<Globe className="h-3.5 w-3.5" />}
-                        >
-                          {series.isPublished ? 'Unpublish' : 'Publish'}
-                        </Button>
+              return (
+                <Card
+                  key={series.seriesId}
+                  className="flex flex-col overflow-hidden transition-all hover:border-indigo-300 dark:hover:border-indigo-700"
+                >
+                  <Link
+                    to={`/exams/series/${series.seriesId}`}
+                    className="block h-36 w-full overflow-hidden bg-slate-100 dark:bg-slate-800"
+                  >
+                    <ThumbnailImage src={series.thumbnailUrl} alt={series.title} kind="series" />
+                  </Link>
+                  <CardBody className="flex flex-1 flex-col justify-between">
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Badge variant="info">{series.seriesId}</Badge>
+                          {staff && (
+                            <Badge variant={series.isPublished ? 'success' : 'warning'}>
+                              {series.isPublished ? 'Published' : 'Draft'}
+                            </Badge>
+                          )}
+                          {isOwned && (
+                            <Badge variant="success">
+                              <CheckCircle2 className="h-3 w-3" />
+                              Enrolled
+                            </Badge>
+                          )}
+                        </div>
+                        <span className="inline-flex items-center gap-1 text-sm font-bold text-slate-900 dark:text-white">
+                          <Coins className="h-3.5 w-3.5 text-amber-500" />
+                          {formatCoins(effectivePrice)}
+                        </span>
                       </div>
-                      <div className="flex gap-2">
-                        <Button
-                          size="xs"
-                          variant="outline"
-                          className="flex-1"
-                          onClick={() => setLinkExamModalSeriesId(series.seriesId)}
-                          leftIcon={<Plus className="h-3.5 w-3.5" />}
-                        >
-                          Add Exam
-                        </Button>
-                        <Button
-                          size="xs"
-                          variant="danger"
-                          onClick={() => setSeriesToDelete(series)}
-                          aria-label="Delete series"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
+
+                      <Link to={`/exams/series/${series.seriesId}`} className="mt-3 block">
+                        <h3 className="text-lg font-bold text-slate-900 hover:text-indigo-600 dark:text-white dark:hover:text-indigo-400">
+                          {series.title}
+                        </h3>
+                      </Link>
+
+                      <p className="mt-1.5 line-clamp-2 text-sm text-slate-600 dark:text-slate-400">
+                        {series.description || 'Structured multi-exam assessment track.'}
+                      </p>
+
+                      <p className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-indigo-600 dark:text-indigo-400">
+                        <ClipboardCheck className="h-3.5 w-3.5" />
+                        {series.examIds.length} exam(s) inside this series
+                      </p>
+                    </div>
+
+                    {canManageSeries ? (
+                      <div className="mt-5 space-y-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+                        <Link to={`/exams/series/${series.seriesId}`} className="block">
+                          <Button
+                            size="xs"
+                            variant="primary"
+                            className="w-full"
+                            rightIcon={<ArrowRight className="h-3.5 w-3.5" />}
+                          >
+                            Open Series Exams ({series.examIds.length})
+                          </Button>
+                        </Link>
+                        <div className="grid grid-cols-2 gap-2">
+                          <Button
+                            size="xs"
+                            variant="outline"
+                            onClick={() => openEditSeriesModal(series)}
+                            leftIcon={<Edit3 className="h-3.5 w-3.5" />}
+                          >
+                            Edit
+                          </Button>
+                          <Button
+                            size="xs"
+                            variant={series.isPublished ? 'outline' : 'success'}
+                            onClick={() =>
+                              togglePublishSeriesMutation.mutate({
+                                seriesId: series.seriesId,
+                                publish: !series.isPublished,
+                              })
+                            }
+                            leftIcon={<Globe className="h-3.5 w-3.5" />}
+                          >
+                            {series.isPublished ? 'Unpublish' : 'Publish'}
+                          </Button>
+                        </div>
+                        <div className="flex gap-2">
+                          <Button
+                            size="xs"
+                            variant="outline"
+                            className="flex-1"
+                            onClick={() => setLinkExamModalSeriesId(series.seriesId)}
+                            leftIcon={<Plus className="h-3.5 w-3.5" />}
+                          >
+                            Add Exam
+                          </Button>
+                          <Button
+                            size="xs"
+                            variant="danger"
+                            onClick={() => setSeriesToDelete(series)}
+                            aria-label="Delete series"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
                       </div>
-                    </div>
-                  ) : !staff && !isOwned ? (
-                    <div className="mt-5 border-t border-slate-100 pt-3 dark:border-slate-800">
-                      <Button
-                        size="sm"
-                        className="w-full"
-                        onClick={() => setSeriesToBuy(series)}
-                        leftIcon={<Coins className="h-3.5 w-3.5" />}
-                      >
-                        {effectivePrice > 0 ? `Buy Series (${formatCoins(effectivePrice)})` : 'Enroll Free Series'}
-                      </Button>
-                    </div>
-                  ) : null}
-                </CardBody>
-              </Card>
-            );
+                    ) : (
+                      <div className="mt-5 flex gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+                        <Link to={`/exams/series/${series.seriesId}`} className="flex-1">
+                          <Button
+                            size="sm"
+                            variant={isOwned ? 'primary' : 'outline'}
+                            className="w-full"
+                            rightIcon={<ArrowRight className="h-3.5 w-3.5" />}
+                          >
+                            View Exams ({series.examIds.length})
+                          </Button>
+                        </Link>
+                        {isAuthenticated && !staff && !isOwned && (
+                          <Button
+                            size="sm"
+                            onClick={() => setSeriesToBuy(series)}
+                            leftIcon={<Coins className="h-3.5 w-3.5" />}
+                          >
+                            Enroll
+                          </Button>
+                        )}
+                      </div>
+                    )}
+                  </CardBody>
+                </Card>
+              );
             })}
           </div>
         )
-      ) : activeList.length === 0 ? (
+      ) : staffExamList.length === 0 ? (
         <EmptyState
           icon={<ClipboardCheck className="h-6 w-6" />}
-          title="No exams available"
-          description={
-            staff
-              ? 'Create a new exam and activate it so students can take it.'
-              : 'No active or scheduled exams are available right now.'
-          }
+          title="No exams created yet"
+          description="Create an exam and link it to a Course or Exam Series so students can access it."
           action={
-            staff && (
-              <Link to="/exams/new">
-                <Button leftIcon={<Plus className="h-4 w-4" />}>Create Exam</Button>
-              </Link>
-            )
+            <Link to="/exams/new">
+              <Button leftIcon={<Plus className="h-4 w-4" />}>Create Exam</Button>
+            </Link>
           }
         />
       ) : (
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {activeList.map((exam) => {
-            const isOwned = ownedExamIds.has(exam.examId);
-            return (
-            <Card key={exam.examId} className="flex flex-col justify-between overflow-hidden transition-all hover:border-indigo-300 dark:hover:border-indigo-700">
+          {staffExamList.map((exam) => (
+            <Card
+              key={exam.examId}
+              className="flex flex-col justify-between overflow-hidden transition-all hover:border-indigo-300 dark:hover:border-indigo-700"
+            >
               <div className="h-36 w-full overflow-hidden bg-slate-100 dark:bg-slate-800">
                 <ThumbnailImage src={exam.thumbnailUrl} alt={exam.title} kind="exam" />
               </div>
               <CardBody className="flex flex-1 flex-col justify-between">
                 <div>
                   <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5">
-                      <Badge variant="neutral">{exam.examId}</Badge>
-                      {isOwned && !staff && (
-                        <Badge variant="success">
-                          <CheckCircle2 className="h-3 w-3" />
-                          Unlocked
-                        </Badge>
-                      )}
-                    </div>
+                    <Badge variant="neutral">{exam.examId}</Badge>
                     {examStatusBadge(exam.status)}
                   </div>
 
@@ -557,7 +574,7 @@ export function ExamsPage() {
                   </Link>
 
                   <p className="mt-1.5 line-clamp-2 text-sm text-slate-600 dark:text-slate-400">
-                    {exam.description || 'Assessment ready for delivery.'}
+                    {exam.description || 'Assessment ready for Course or Exam Series linking.'}
                   </p>
 
                   <div className="mt-4 flex flex-wrap gap-3 text-xs text-slate-500 dark:text-slate-400">
@@ -566,7 +583,9 @@ export function ExamsPage() {
                       {exam.durationMinutes}m
                     </span>
                     <span>{exam.questionCount} questions</span>
-                    <span>Pass: {exam.passingMarks}/{exam.totalMarks}</span>
+                    <span>
+                      Pass: {exam.passingMarks}/{exam.totalMarks}
+                    </span>
                     {exam.settings?.requireProctoring && (
                       <span className="inline-flex items-center gap-1 font-medium text-amber-600 dark:text-amber-400">
                         <Shield className="h-3.5 w-3.5" />
@@ -578,8 +597,8 @@ export function ExamsPage() {
 
                 <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-3 dark:border-slate-800">
                   <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-                    <Badge variant="neutral">
-                      {exam.courseId ? `Course ${exam.courseId}` : 'Course / Series / Free'}
+                    <Badge variant={exam.courseId ? 'info' : 'warning'}>
+                      {exam.courseId ? `Course: ${exam.courseId}` : 'Link to Course / Series'}
                     </Badge>
                     <span className="hidden items-center gap-1 sm:inline-flex">
                       <Calendar className="h-3 w-3" />
@@ -587,13 +606,12 @@ export function ExamsPage() {
                     </span>
                   </div>
                   <Link to={`/exams/${exam.examId}`}>
-                    <Button size="sm">Open Exam</Button>
+                    <Button size="sm">Manage Exam</Button>
                   </Link>
                 </div>
               </CardBody>
             </Card>
-          );
-          })}
+          ))}
         </div>
       )}
 

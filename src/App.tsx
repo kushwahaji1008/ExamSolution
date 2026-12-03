@@ -6,12 +6,14 @@ import { ToastProvider } from '@/context/ToastContext';
 import { AuthProvider } from '@/context/AuthContext';
 import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
 import { AppShell } from '@/components/layouts/AppShell';
+import { PublicOrAppShell } from '@/components/layouts/PublicShell';
 import { ProtectedRoute } from '@/components/routing/ProtectedRoute';
 import { RoleRoute } from '@/components/routing/RoleRoute';
 import { UserRole } from '@/types/auth.types';
 
 import { LandingPage } from '@/pages/public/LandingPage';
 import { VerifyCertificatePage } from '@/pages/public/VerifyCertificatePage';
+import { ContactUsPage } from '@/pages/contact/ContactUsPage';
 import { LoginPage } from '@/pages/auth/LoginPage';
 import { RegisterPage } from '@/pages/auth/RegisterPage';
 import { VerifyEmailPage } from '@/pages/auth/VerifyEmailPage';
@@ -24,12 +26,14 @@ import { VideoCoursePlayerPage } from '@/pages/videos/VideoCoursePlayerPage';
 import { LiveClassesPage } from '@/pages/live/LiveClassesPage';
 import { LiveClassRoomPage } from '@/pages/live/LiveClassRoomPage';
 import { ExamsPage } from '@/pages/exams/ExamsPage';
+import { ExamSeriesDetailPage } from '@/pages/exams/ExamSeriesDetailPage';
 import { ExamDetailPage } from '@/pages/exams/ExamDetailPage';
 import { ExamBuilderPage } from '@/pages/exams/ExamBuilderPage';
 import { ExamAttemptPage } from '@/pages/exams/ExamAttemptPage';
 import { QuestionBankPage } from '@/pages/questions/QuestionBankPage';
 import { ResultsPage } from '@/pages/results/ResultsPage';
 import { ResultDetailPage } from '@/pages/results/ResultDetailPage';
+import { RankPage } from '@/pages/results/RankPage';
 import { ProctoringPage } from '@/pages/proctoring/ProctoringPage';
 import { AnalyticsPage } from '@/pages/analytics/AnalyticsPage';
 import { WalletPage } from '@/pages/wallet/WalletPage';
@@ -59,13 +63,19 @@ export function App() {
                   <Route path="/verify-certificate" element={<VerifyCertificatePage />} />
                   <Route path="/verify-certificate/:code" element={<VerifyCertificatePage />} />
 
+                  {/* Publicly Indexable Catalog & Contact Pages (uses AppShell when signed in, PublicShell when browsing publicly) */}
+                  <Route element={<PublicOrAppShell />}>
+                    <Route path="/courses" element={<CoursesPage />} />
+                    <Route path="/courses/:courseId" element={<CourseDetailPage />} />
+                    <Route path="/exams" element={<ExamsPage />} />
+                    <Route path="/exams/series/:seriesId" element={<ExamSeriesDetailPage />} />
+                    <Route path="/contact" element={<ContactUsPage />} />
+                  </Route>
+
                   {/* Authenticated Routes */}
                   <Route element={<ProtectedRoute />}>
                     <Route element={<AppShell />}>
                       <Route path="/dashboard" element={<DashboardPage />} />
-
-                      <Route path="/courses" element={<CoursesPage />} />
-                      <Route path="/courses/:courseId" element={<CourseDetailPage />} />
 
                       <Route path="/video-classes" element={<VideoCoursesPage />} />
                       <Route path="/video-classes/:courseId" element={<VideoCoursePlayerPage />} />
@@ -73,12 +83,12 @@ export function App() {
                       <Route path="/live-classes" element={<LiveClassesPage />} />
                       <Route path="/live-classes/:liveClassId" element={<LiveClassRoomPage />} />
 
-                      <Route path="/exams" element={<ExamsPage />} />
                       <Route path="/exams/:examId" element={<ExamDetailPage />} />
                       <Route path="/exam-attempt/:attemptId" element={<ExamAttemptPage />} />
 
                       <Route path="/results" element={<ResultsPage />} />
                       <Route path="/results/:resultId" element={<ResultDetailPage />} />
+                      <Route path="/ranks" element={<RankPage />} />
 
                       <Route path="/analytics" element={<AnalyticsPage />} />
                       <Route path="/wallet" element={<WalletPage />} />
@@ -93,7 +103,7 @@ export function App() {
                         <Route path="/proctoring" element={<ProctoringPage />} />
                       </Route>
 
-                      {/* Admin Only Routes */}
+                      {/* Admin & SuperAdmin Routes */}
                       <Route element={<RoleRoute allowedRoles={ADMIN_ROLES} />}>
                         <Route path="/admin/users" element={<AdminUsersPage />} />
                       </Route>

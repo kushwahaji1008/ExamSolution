@@ -80,6 +80,10 @@ export function isAdminRole(role?: UserRole | number | null): boolean {
   return role === UserRole.Admin || role === UserRole.SuperAdmin;
 }
 
+export function isSuperAdminRole(role?: UserRole | number | null): boolean {
+  return role === UserRole.SuperAdmin;
+}
+
 /**
  * Strips potentially unsafe script tags/inline event handlers from backend HTML strings
  * before rendering inside sanitized preview containers.

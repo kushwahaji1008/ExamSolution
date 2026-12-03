@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Outlet } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Outlet, useLocation } from 'react-router-dom';
 import { useNotificationHub } from '@/hooks/useNotificationHub';
 import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
@@ -7,9 +7,23 @@ import { Topbar } from './Topbar';
 export function AppShell() {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const { pathname } = useLocation();
 
   // Connect real-time NotificationHub while inside authenticated workspace
   useNotificationHub();
+
+  // Ensure private workspace routes default to noindex when not handled by public catalog pages
+  useEffect(() => {
+    const isPublicCatalog =
+      pathname.startsWith('/courses') ||
+      pathname.startsWith('/exams/series') ||
+      pathname === '/exams' ||
+      pathname === '/contact';
+    if (!isPublicCatalog && typeof document !== 'undefined') {
+      const robots = document.head.querySelector<HTMLMetaElement>('meta[name="robots"]');
+      if (robots) robots.setAttribute('content', 'noindex, nofollow');
+    }
+  }, [pathname]);
 
   return (
     <div className="flex min-h-screen bg-slate-50 dark:bg-slate-950">

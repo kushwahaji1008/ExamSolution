@@ -2,7 +2,9 @@ import { apiClient } from '@/lib/apiClient';
 import type {
   Certificate,
   CertificateVerificationResponse,
+  ExamLeaderboardResponse,
   ExamResult,
+  MyRanksOverviewResponse,
   QuestionGrade,
 } from '@/types/result.types';
 
@@ -119,6 +121,26 @@ export const resultsApi = {
 
   getAttemptResult: async (attemptId: string): Promise<ExamResult | null> => {
     const { data } = await apiClient.get<ExamResult | null>(`/api/v1/queries/attempts/${attemptId}/result`);
+    return data;
+  },
+
+  getMyRanks: async (): Promise<MyRanksOverviewResponse> => {
+    const { data } = await apiClient.get<MyRanksOverviewResponse>('/api/v1/queries/my-ranks');
+    return data;
+  },
+
+  getExamLeaderboard: async (examId: string, top = 15): Promise<ExamLeaderboardResponse> => {
+    const { data } = await apiClient.get<ExamLeaderboardResponse>(
+      `/api/v1/queries/exams/${examId}/leaderboard`,
+      { params: { top } },
+    );
+    return data;
+  },
+
+  getResultRank: async (resultId: string): Promise<{ rank: number; totalStudents: number; percentile: number }> => {
+    const { data } = await apiClient.get<{ rank: number; totalStudents: number; percentile: number }>(
+      `/api/v1/results/${resultId}/rank`,
+    );
     return data;
   },
 

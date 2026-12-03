@@ -102,6 +102,16 @@ export const adminUsersApi = {
     return data;
   },
 
+  createRole: async (payload: { name: string; description?: string }): Promise<{ message: string; roleId: string }> => {
+    const { data } = await apiClient.post<{ message: string; roleId: string }>('/api/v1/roles', payload);
+    return data;
+  },
+
+  deleteRole: async (roleId: string): Promise<MessageResponse> => {
+    const { data } = await apiClient.delete<MessageResponse>(`/api/v1/roles/${roleId}`);
+    return data;
+  },
+
   getPermissions: async (): Promise<Permission[]> => {
     const { data } = await apiClient.get<Permission[]>('/api/v1/permissions');
     return data;

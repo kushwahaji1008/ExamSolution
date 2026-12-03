@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Award, CheckCircle2, Download, ExternalLink, FileSpreadsheet, Search } from 'lucide-react';
+import { Award, CheckCircle2, Download, ExternalLink, FileSpreadsheet, Search, Trophy } from 'lucide-react';
 import { resultsApi } from '@/api/results.api';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
@@ -231,28 +231,35 @@ export function ResultsPage() {
         title="Results & Certificates"
         description="Inspect evaluation scores, perform manual grading, publish results, and download verified credentials."
         actions={
-          staff && (
-            <>
-              {selectedIds.length > 0 && (
-                <Button
-                  variant="success"
-                  onClick={() => bulkPublishMutation.mutate()}
-                  isLoading={bulkPublishMutation.isPending}
-                  leftIcon={<CheckCircle2 className="h-4 w-4" />}
-                >
-                  Publish Selected ({selectedIds.length})
-                </Button>
-              )}
-              <Button
-                variant="outline"
-                onClick={() => exportCsvMutation.mutate()}
-                isLoading={exportCsvMutation.isPending}
-                leftIcon={<FileSpreadsheet className="h-4 w-4" />}
-              >
-                Export CSV
+          <>
+            <Link to="/ranks">
+              <Button variant="outline" leftIcon={<Trophy className="h-4 w-4 text-amber-500" />}>
+                Ranks &amp; Top 15
               </Button>
-            </>
-          )
+            </Link>
+            {staff && (
+              <>
+                {selectedIds.length > 0 && (
+                  <Button
+                    variant="success"
+                    onClick={() => bulkPublishMutation.mutate()}
+                    isLoading={bulkPublishMutation.isPending}
+                    leftIcon={<CheckCircle2 className="h-4 w-4" />}
+                  >
+                    Publish Selected ({selectedIds.length})
+                  </Button>
+                )}
+                <Button
+                  variant="outline"
+                  onClick={() => exportCsvMutation.mutate()}
+                  isLoading={exportCsvMutation.isPending}
+                  leftIcon={<FileSpreadsheet className="h-4 w-4" />}
+                >
+                  Export CSV
+                </Button>
+              </>
+            )}
+          </>
         }
       />
 

@@ -7,8 +7,10 @@ import {
   BookOpen,
   ClipboardCheck,
   Coins,
+  Layers,
   Plus,
   Radio,
+  Trophy,
   Users,
 } from 'lucide-react';
 import { analyticsApi } from '@/api/analytics.api';
@@ -49,16 +51,30 @@ export function DashboardPage() {
   const examsQuery = useQuery({
     queryKey: queryKeys.exams.all,
     queryFn: examsApi.getAll,
+    enabled: isStaff,
   });
 
   const activeExamsQuery = useQuery({
     queryKey: queryKeys.exams.active,
     queryFn: examsApi.getActive,
+    enabled: isStaff,
   });
 
   const upcomingExamsQuery = useQuery({
     queryKey: queryKeys.exams.upcoming,
     queryFn: examsApi.getUpcoming,
+    enabled: isStaff,
+  });
+
+  const allSeriesQuery = useQuery({
+    queryKey: queryKeys.exams.series,
+    queryFn: () => examsApi.getAllSeries(),
+  });
+
+  const mySeriesQuery = useQuery({
+    queryKey: queryKeys.exams.mySeries,
+    queryFn: enrollmentApi.getMySeries,
+    enabled: isStudent,
   });
 
   const walletQuery = useQuery({
@@ -116,6 +132,8 @@ export function DashboardPage() {
   const exams = examsQuery.data ?? [];
   const activeExams = activeExamsQuery.data ?? [];
   const upcomingExams = upcomingExamsQuery.data ?? [];
+  const allSeries = allSeriesQuery.data ?? [];
+  const mySeries = mySeriesQuery.data ?? [];
   const notifications = notificationsQuery.data ?? [];
   const liveClasses = liveActiveQuery.data ?? [];
   const studentResults = studentResultsQuery.data ?? [];
@@ -158,7 +176,7 @@ export function DashboardPage() {
       color: r.isPassed ? '#10b981' : '#f43f5e',
     }));
 
-  const isLoadingStats = coursesQuery.isLoading || examsQuery.isLoading;
+  const isLoadingStats = coursesQuery.isLoading || (isStaff ? examsQuery.isLoading : allSeriesQuery.isLoading);
 
   return (
     <div className="space-y-6">
@@ -175,8 +193,8 @@ export function DashboardPage() {
               </Link>
             )}
             <Link to="/exams">
-              <Button variant="outline" size="sm" leftIcon={<ClipboardCheck className="h-4 w-4" />}>
-                Browse Exams
+              <Button variant="outline" size="sm" leftIcon={<Layers className="h-4 w-4" />}>
+                {isStaff ? 'Exam Series' : 'Browse Exam Series'}
               </Button>
             </Link>
             <Link to="/courses">
@@ -184,6 +202,13 @@ export function DashboardPage() {
                 Courses
               </Button>
             </Link>
+            {isStudent && (
+              <Link to="/ranks">
+                <Button variant="outline" size="sm" leftIcon={<Trophy className="h-4 w-4 text-amber-500" />}>
+                  My Ranks
+                </Button>
+              </Link>
+            )}
           </>
         }
       />
@@ -260,10 +285,10 @@ export function DashboardPage() {
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <StatCard
-            label="Active & Available Exams"
-            value={activeExams.length}
-            subtitle={`${upcomingExams.length} scheduled upcoming`}
-            icon={<ClipboardCheck className="h-5 w-5" />}
+            label="Enrolled Exam Series"
+            value={mySeries.length}
+            subtitle={`${allSeries.length} published exam series`}
+            icon={<Layers className="h-5 w-5" />}
             accent="indigo"
           />
           <StatCard
@@ -283,7 +308,7 @@ export function DashboardPage() {
           <StatCard
             label="Wallet Balance"
             value={`${walletQuery.data?.balance ?? 0} Coins`}
-            subtitle="Use coins to enroll in courses"
+            subtitle="Use coins for courses & series"
             icon={<Coins className="h-5 w-5" />}
             accent="amber"
           />
@@ -334,40 +359,73 @@ export function DashboardPage() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader
-            title="Active & Upcoming Exams"
-            description="Ready to launch or scheduled soon"
+            title={isStaff ? 'Active & Upcoming Exams' : 'Exam Series & Track Access'}
+            description={
+              isStaff
+                ? 'Ready to launch or scheduled soon'
+                : 'Open any Exam Series to access the exams inside it'
+            }
             action={
               <Link to="/exams" className="text-xs font-semibold text-indigo-600 hover:text-indigo-500">
-                All exams →
+                {isStaff ? 'Manage exams →' : 'All exam series →'}
               </Link>
             }
           />
           <CardBody className="divide-y divide-slate-100 p-0 dark:divide-slate-800">
-            {[...activeExams, ...upcomingExams].slice(0, 5).length === 0 ? (
+            {isStaff ? (
+              [...activeExams, ...upcomingExams].slice(0, 5).length === 0 ? (
+                <div className="p-5">
+                  <EmptyState
+                    title="No active or upcoming exams"
+                    description="Exams activated or scheduled by instructors will appear here."
+                  />
+                </div>
+              ) : (
+                [...activeExams, ...upcomingExams].slice(0, 5).map((exam) => (
+                  <Link
+                    key={exam.examId}
+                    to={`/exams/${exam.examId}`}
+                    className="flex items-center justify-between gap-4 px-5 py-3.5 transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/40"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
+                        {exam.title}
+                      </p>
+                      <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                        {exam.durationMinutes} min · {exam.totalMarks} marks ·{' '}
+                        {exam.scheduledStartTime ? formatDate(exam.scheduledStartTime, true) : 'Open now'}
+                      </p>
+                    </div>
+                    <Badge variant={exam.status === ExamStatus.Active ? 'success' : 'primary'}>
+                      {exam.status === ExamStatus.Active ? 'Active' : 'Scheduled'}
+                    </Badge>
+                  </Link>
+                ))
+              )
+            ) : allSeries.length === 0 ? (
               <div className="p-5">
                 <EmptyState
-                  title="No active or upcoming exams"
-                  description="Exams activated or scheduled by instructors will appear here."
+                  title="No exam series published yet"
+                  description="Enroll in Courses or Exam Series to access linked exams."
                 />
               </div>
             ) : (
-              [...activeExams, ...upcomingExams].slice(0, 5).map((exam) => (
+              allSeries.slice(0, 5).map((series) => (
                 <Link
-                  key={exam.examId}
-                  to={`/exams/${exam.examId}`}
+                  key={series.seriesId}
+                  to={`/exams/series/${series.seriesId}`}
                   className="flex items-center justify-between gap-4 px-5 py-3.5 transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/40"
                 >
                   <div className="min-w-0">
                     <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
-                      {exam.title}
+                      {series.title}
                     </p>
                     <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                      {exam.durationMinutes} min · {exam.totalMarks} marks ·{' '}
-                      {exam.scheduledStartTime ? formatDate(exam.scheduledStartTime, true) : 'Open now'}
+                      {series.seriesId} · {series.examIds.length} exam(s) inside
                     </p>
                   </div>
-                  <Badge variant={exam.status === ExamStatus.Active ? 'success' : 'primary'}>
-                    {exam.status === ExamStatus.Active ? 'Active' : 'Scheduled'}
+                  <Badge variant={mySeries.some((m) => m.seriesId === series.seriesId) ? 'success' : 'info'}>
+                    {mySeries.some((m) => m.seriesId === series.seriesId) ? 'Enrolled' : 'Series'}
                   </Badge>
                 </Link>
               ))

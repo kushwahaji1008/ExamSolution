@@ -7,36 +7,49 @@ import {
   CheckCircle2,
   ClipboardCheck,
   Eye,
-  GraduationCap,
+  HelpCircle,
   Layers,
-  Moon,
   Radio,
-  ShieldCheck,
-  Sun,
+  Trophy,
 } from 'lucide-react';
 import { coursesApi } from '@/api/courses.api';
 import { examsApi } from '@/api/exams.api';
 import { useAuth } from '@/context/AuthContext';
-import { useTheme } from '@/context/ThemeContext';
-import { queryKeys } from '@/lib/queryClient';
 import { formatCoins } from '@/lib/utils';
 import { CourseStatus } from '@/types/course.types';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { Card, CardBody } from '@/components/ui/Card';
+import { ThumbnailImage } from '@/components/ui/ThumbnailImage';
+import { PublicFooter, PublicHeader } from '@/components/layouts/PublicShell';
+import { SeoHead } from '@/components/seo/SeoHead';
+
+const faqItems = [
+  {
+    q: 'How do I access exams on ExamSolution?',
+    a: 'Exams are organized exclusively inside Courses and Exam Series. Enroll in any Course or Exam Series to unlock all linked assessments.',
+  },
+  {
+    q: 'Where can I check my exam rank and Top 15 performers?',
+    a: 'Once an instructor releases exam results, open the Ranks & Top 15 page to view your rank, percentile, and the Top 15 leaderboard for every released exam.',
+  },
+  {
+    q: 'Can I request a new course or exam series?',
+    a: 'Yes. Visit the Contact Us & Content Requests page anytime to request a new Course, custom Exam Series, or technical support.',
+  },
+];
 
 export function LandingPage() {
   const { isAuthenticated } = useAuth();
-  const { theme, toggleTheme } = useTheme();
 
   const { data: courses = [] } = useQuery({
-    queryKey: queryKeys.courses.all,
-    queryFn: coursesApi.getAll,
+    queryKey: ['courses', 'all', ''],
+    queryFn: () => coursesApi.getAll(),
   });
 
   const { data: series = [] } = useQuery({
-    queryKey: queryKeys.exams.series,
-    queryFn: examsApi.getAllSeries,
+    queryKey: ['exam-series', 'all', ''],
+    queryFn: () => examsApi.getAllSeries(),
   });
 
   if (isAuthenticated) {
@@ -48,44 +61,37 @@ export function LandingPage() {
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
-      <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/90">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:px-6 lg:px-8">
-          <Link to="/" className="flex min-w-0 items-center gap-2">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-sm sm:h-9 sm:w-9">
-              <GraduationCap className="h-4 w-4 sm:h-5 sm:w-5" />
-            </div>
-            <span className="truncate text-base font-bold tracking-tight sm:text-lg">ExamSolution</span>
-          </Link>
+      <SeoHead
+        title="ExamSolution — Online Assessment, Courses & Exam Series Platform"
+        description="Deliver and attempt secure proctored exams, browse structured courses and mock test series, view Top 15 merit ranks, and verify digital certificates."
+        keywords="ExamSolution, online exam platform, mock test series, online courses, exam rank leaderboard, proctored assessments"
+        canonicalPath="/"
+        structuredData={{
+          '@context': 'https://schema.org',
+          '@graph': [
+            {
+              '@type': 'EducationalOrganization',
+              name: 'ExamSolution',
+              url: typeof window !== 'undefined' ? window.location.origin : 'https://examsolution.com',
+              description:
+                'Unified learning management, structured course catalog, curated exam series, and proctored examination platform.',
+            },
+            {
+              '@type': 'FAQPage',
+              mainEntity: faqItems.map((f) => ({
+                '@type': 'Question',
+                name: f.q,
+                acceptedAnswer: {
+                  '@type': 'Answer',
+                  text: f.a,
+                },
+              })),
+            },
+          ],
+        }}
+      />
 
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
-            <Link
-              to="/verify-certificate"
-              className="hidden items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 md:inline-flex dark:text-slate-300 dark:hover:bg-slate-800"
-            >
-              <ShieldCheck className="h-4 w-4 text-emerald-600" />
-              Verify Certificate
-            </Link>
-            <button
-              type="button"
-              onClick={toggleTheme}
-              aria-label="Toggle theme"
-              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 sm:h-9 sm:w-9 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
-            >
-              {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-            </button>
-            <Link to="/login">
-              <Button variant="outline" size="sm" className="px-2.5 sm:px-3">
-                Sign in
-              </Button>
-            </Link>
-            <Link to="/register">
-              <Button variant="primary" size="sm" className="px-2.5 sm:px-3">
-                Get Started
-              </Button>
-            </Link>
-          </div>
-        </div>
-      </header>
+      <PublicHeader />
 
       <main>
         <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-20 lg:px-8">
@@ -94,11 +100,11 @@ export function LandingPage() {
               Unified Assessment, Proctoring &amp; Learning Platform
             </Badge>
             <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 sm:text-5xl dark:text-white">
-              Deliver secure exams, live classes, and verified credentials at scale.
+              Deliver secure exams, courses, exam series, and verified ranks at scale.
             </h1>
             <p className="mt-4 text-base leading-relaxed text-slate-600 sm:text-lg dark:text-slate-400">
-              Built for universities, academies, and certification programs—combining structured
-              courses, AI-assisted proctoring, real-time SignalR classrooms, and instant evaluation.
+              Built for universities, academies, and competitive exam aspirants—combining structured
+              courses, exam series bundles, AI-assisted proctoring, real-time Top 15 rankings, and instant verification.
             </p>
             <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
               <Link to="/register">
@@ -106,14 +112,19 @@ export function LandingPage() {
                   Create Free Account
                 </Button>
               </Link>
-              <Link to="/login">
-                <Button variant="outline" size="lg">
-                  Sign In to Workspace
+              <Link to="/courses">
+                <Button variant="outline" size="lg" leftIcon={<BookOpen className="h-4 w-4" />}>
+                  Browse Courses
                 </Button>
               </Link>
-              <Link to="/verify-certificate">
-                <Button variant="ghost" size="lg" leftIcon={<Award className="h-4 w-4" />}>
-                  Verify a Certificate
+              <Link to="/exams">
+                <Button variant="outline" size="lg" leftIcon={<Layers className="h-4 w-4" />}>
+                  Explore Exam Series
+                </Button>
+              </Link>
+              <Link to="/contact">
+                <Button variant="ghost" size="lg" leftIcon={<HelpCircle className="h-4 w-4" />}>
+                  Need Help / Request Course
                 </Button>
               </Link>
             </div>
@@ -123,23 +134,23 @@ export function LandingPage() {
             {[
               {
                 icon: <ClipboardCheck className="h-5 w-5 text-indigo-600" />,
-                title: 'Proctored Assessments',
-                desc: 'Timed exam attempts with flag-for-review, multi-format questions, and automated scoring.',
+                title: 'Course & Series Assessments',
+                desc: 'Exams are organized directly inside Courses and Exam Series with section-wise negative marking.',
+              },
+              {
+                icon: <Trophy className="h-5 w-5 text-amber-500" />,
+                title: 'Ranks & Top 15 Merit List',
+                desc: 'Check official student ranks, percentiles, and Top 15 leaderboards upon result release.',
               },
               {
                 icon: <Eye className="h-5 w-5 text-emerald-600" />,
-                title: 'Real-time Proctoring',
-                desc: 'Live SignalR frame monitoring, tab-switch tracking, and snapshot risk scoring.',
-              },
-              {
-                icon: <Radio className="h-5 w-5 text-amber-600" />,
-                title: 'Interactive Live Classes',
-                desc: 'Real-time instructor chat, raised hands, live polls, and progress-tracked video lessons.',
+                title: 'Real-time Proctoring & PDF Reader',
+                desc: 'Protected course material reader, live classes, and webcam/tab-switch risk monitoring.',
               },
               {
                 icon: <Award className="h-5 w-5 text-sky-600" />,
-                title: 'Verifiable Certificates',
-                desc: 'Instant result publication, manual grading workflows, and public verification codes.',
+                title: 'Verifiable Credentials',
+                desc: 'Teacher & admin certificate issuance with instant public authenticity verification codes.',
               },
             ].map((feat) => (
               <Card key={feat.title}>
@@ -164,38 +175,43 @@ export function LandingPage() {
                 <div>
                   <div className="mb-6 flex items-center justify-between">
                     <div>
-                      <h2 className="text-xl font-bold sm:text-2xl">Available Courses</h2>
+                      <h2 className="text-xl font-bold sm:text-2xl">Featured Courses</h2>
                       <p className="text-sm text-slate-500 dark:text-slate-400">
-                        Live courses published on the platform
+                        Live courses published on ExamSolution
                       </p>
                     </div>
-                    <Link to="/login" className="text-sm font-semibold text-indigo-600 hover:text-indigo-500">
-                      Sign in to enroll →
+                    <Link to="/courses" className="text-sm font-semibold text-indigo-600 hover:text-indigo-500">
+                      Search all courses →
                     </Link>
                   </div>
                   <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                     {featuredCourses.map((course) => (
-                      <Card key={course.courseId} className="flex flex-col justify-between">
-                        <CardBody>
-                          <div className="flex items-center justify-between gap-2">
-                            <Badge variant="primary">
-                              <BookOpen className="h-3 w-3" />
-                              {course.courseId}
-                            </Badge>
-                            <span className="text-xs font-semibold text-emerald-600">
-                              {formatCoins(course.coursePrice)}
-                            </span>
+                      <Link key={course.courseId} to={`/courses/${course.courseId}`}>
+                        <Card className="flex h-full flex-col justify-between overflow-hidden transition-all hover:border-indigo-300 dark:hover:border-indigo-700">
+                          <div className="h-32 w-full overflow-hidden bg-slate-100 dark:bg-slate-800">
+                            <ThumbnailImage src={course.thumbnailUrl} alt={course.title} kind="course" />
                           </div>
-                          <h3 className="mt-3 text-base font-bold">{course.title}</h3>
-                          <p className="mt-1.5 line-clamp-2 text-sm text-slate-600 dark:text-slate-400">
-                            {course.description || 'Structured curriculum with guided sections and lessons.'}
-                          </p>
-                          <div className="mt-4 flex items-center gap-4 text-xs text-slate-500">
-                            <span>{course.sections.length} sections</span>
-                            <span>{course.enrollmentCount} enrolled</span>
-                          </div>
-                        </CardBody>
-                      </Card>
+                          <CardBody>
+                            <div className="flex items-center justify-between gap-2">
+                              <Badge variant="primary">
+                                <BookOpen className="h-3 w-3" />
+                                {course.courseId}
+                              </Badge>
+                              <span className="text-xs font-semibold text-emerald-600">
+                                {formatCoins(course.coursePrice)}
+                              </span>
+                            </div>
+                            <h3 className="mt-3 text-base font-bold">{course.title}</h3>
+                            <p className="mt-1.5 line-clamp-2 text-sm text-slate-600 dark:text-slate-400">
+                              {course.description || 'Structured curriculum with guided sections and exams.'}
+                            </p>
+                            <div className="mt-4 flex items-center gap-4 text-xs text-slate-500">
+                              <span>{course.sections.length} sections</span>
+                              <span>{course.enrollmentCount} enrolled</span>
+                            </div>
+                          </CardBody>
+                        </Card>
+                      </Link>
                     ))}
                   </div>
                 </div>
@@ -207,33 +223,41 @@ export function LandingPage() {
                     <div>
                       <h2 className="text-xl font-bold sm:text-2xl">Exam Series Bundles</h2>
                       <p className="text-sm text-slate-500 dark:text-slate-400">
-                        Curated practice and certification exam tracks
+                        Open any series to inspect all included mock tests &amp; assessments
                       </p>
                     </div>
+                    <Link to="/exams" className="text-sm font-semibold text-indigo-600 hover:text-indigo-500">
+                      Search all exam series →
+                    </Link>
                   </div>
                   <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                     {series.slice(0, 3).map((item) => (
-                      <Card key={item.seriesId}>
-                        <CardBody>
-                          <div className="flex items-center justify-between">
-                            <Badge variant="info">
-                              <Layers className="h-3 w-3" />
-                              {item.seriesId}
-                            </Badge>
-                            <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
-                              {formatCoins(item.price)}
-                            </span>
+                      <Link key={item.seriesId} to={`/exams/series/${item.seriesId}`}>
+                        <Card className="h-full overflow-hidden transition-all hover:border-indigo-300 dark:hover:border-indigo-700">
+                          <div className="h-32 w-full overflow-hidden bg-slate-100 dark:bg-slate-800">
+                            <ThumbnailImage src={item.thumbnailUrl} alt={item.title} kind="series" />
                           </div>
-                          <h3 className="mt-3 text-base font-bold">{item.title}</h3>
-                          <p className="mt-1.5 line-clamp-2 text-sm text-slate-600 dark:text-slate-400">
-                            {item.description || 'Comprehensive multi-exam test series.'}
-                          </p>
-                          <p className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-emerald-600">
-                            <CheckCircle2 className="h-3.5 w-3.5" />
-                            {item.examIds.length} linked exams
-                          </p>
-                        </CardBody>
-                      </Card>
+                          <CardBody>
+                            <div className="flex items-center justify-between">
+                              <Badge variant="info">
+                                <Layers className="h-3 w-3" />
+                                {item.seriesId}
+                              </Badge>
+                              <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                                {formatCoins(item.price)}
+                              </span>
+                            </div>
+                            <h3 className="mt-3 text-base font-bold">{item.title}</h3>
+                            <p className="mt-1.5 line-clamp-2 text-sm text-slate-600 dark:text-slate-400">
+                              {item.description || 'Comprehensive multi-exam test series.'}
+                            </p>
+                            <p className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-emerald-600">
+                              <CheckCircle2 className="h-3.5 w-3.5" />
+                              {item.examIds.length} linked exams
+                            </p>
+                          </CardBody>
+                        </Card>
+                      </Link>
                     ))}
                   </div>
                 </div>
@@ -241,7 +265,38 @@ export function LandingPage() {
             </div>
           </section>
         )}
+
+        {/* FAQ & Request CTA Section for Search Engine & Student Discovery */}
+        <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
+          <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h2 className="text-xl font-bold sm:text-2xl">Frequently Asked Questions</h2>
+              <p className="text-sm text-slate-500 dark:text-slate-400">
+                Everything students and educators need to know about courses, exam series, and rankings.
+              </p>
+            </div>
+            <Link to="/contact">
+              <Button variant="outline" leftIcon={<Radio className="h-4 w-4 text-indigo-600" />}>
+                Contact Support / Request Course
+              </Button>
+            </Link>
+          </div>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            {faqItems.map((faq) => (
+              <Card key={faq.q}>
+                <CardBody>
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">{faq.q}</h3>
+                  <p className="mt-2 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+                    {faq.a}
+                  </p>
+                </CardBody>
+              </Card>
+            ))}
+          </div>
+        </section>
       </main>
+
+      <PublicFooter />
     </div>
   );
 }

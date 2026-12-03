@@ -11,6 +11,7 @@ import {
   Plus,
   Search,
   Shield,
+  ShieldCheck,
   Trash2,
   Unlock,
   UserCheck,
@@ -18,10 +19,11 @@ import {
 } from 'lucide-react';
 import { adminUsersApi } from '@/api/adminUsers.api';
 import { walletApi } from '@/api/wallet.api';
+import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 import { useDebounce } from '@/hooks/useDebounce';
 import { queryKeys } from '@/lib/queryClient';
-import { extractApiError, formatCoins, formatDate, getRoleLabel } from '@/lib/utils';
+import { extractApiError, formatCoins, formatDate, getRoleLabel, isSuperAdminRole } from '@/lib/utils';
 import {
   createUserAdminSchema,
   updateUserAdminSchema,
@@ -46,6 +48,11 @@ import { ErrorBanner } from '@/components/ui/ErrorBanner';
 import { EmptyState } from '@/components/ui/EmptyState';
 
 export function AdminUsersPage() {
+  const { user } = useAuth();
+  const superAdmin = isSuperAdminRole(user?.role);
+  const canManageTargetRole = (role: UserRole) =>
+    superAdmin || role === UserRole.Student || role === UserRole.Teacher;
+
   const toast = useToast();
   const queryClient = useQueryClient();
 
@@ -63,6 +70,8 @@ export function AdminUsersPage() {
   const [coinTarget, setCoinTarget] = useState<{ userId: string; fullName: string; email: string } | null>(null);
   const [coinAmount, setCoinAmount] = useState('100');
   const [coinReason, setCoinReason] = useState('');
+  const [newRoleName, setNewRoleName] = useState('');
+  const [newRoleDesc, setNewRoleDesc] = useState('');
 
   const activeWalletUserId = coinTarget?.userId ?? inspectUser?.userId ?? '';
   const targetWalletQuery = useQuery({
@@ -180,6 +189,42 @@ export function AdminUsersPage() {
     onError: (err) => toast.error('Delete failed', extractApiError(err).message),
   });
 
+  const createRoleMutation = useMutation({
+    mutationFn: () =>
+      adminUsersApi.createRole({
+        name: newRoleName.trim(),
+        description: newRoleDesc.trim() || undefined,
+      }),
+    onSuccess: () => {
+      toast.success('Role created', `Custom role "${newRoleName.trim()}" added.`);
+      setNewRoleName('');
+      setNewRoleDesc('');
+      queryClient.invalidateQueries({ queryKey: ['admin', 'roles'] });
+    },
+    onError: (err) => toast.error('Could not create role', extractApiError(err).message),
+  });
+
+  const deleteRoleMutation = useMutation({
+    mutationFn: (roleId: string) => adminUsersApi.deleteRole(roleId),
+    onSuccess: () => {
+      toast.success('Role deleted');
+      queryClient.invalidateQueries({ queryKey: ['admin', 'roles'] });
+    },
+    onError: (err) => toast.error('Could not delete role', extractApiError(err).message),
+  });
+
+  const assignableRoleOptions = superAdmin
+    ? [
+        { label: 'Student', value: UserRole.Student },
+        { label: 'Teacher', value: UserRole.Teacher },
+        { label: 'Admin', value: UserRole.Admin },
+        { label: 'SuperAdmin', value: UserRole.SuperAdmin },
+      ]
+    : [
+        { label: 'Student', value: UserRole.Student },
+        { label: 'Teacher', value: UserRole.Teacher },
+      ];
+
   const openInspector = async (userId: string) => {
     try {
       const detail = await adminUsersApi.getUserById(userId);
@@ -242,57 +287,92 @@ export function AdminUsersPage() {
       key: 'actions',
       header: 'Actions',
       className: 'text-right',
-      render: (u) => (
-        <div className="flex justify-end gap-1.5">
-          <Button
-            size="xs"
-            variant="secondary"
-            onClick={() => {
-              setCoinTarget({ userId: u.userId, fullName: u.fullName, email: u.email });
-              setCoinAmount('100');
-              setCoinReason('');
-            }}
-            leftIcon={<Coins className="h-3.5 w-3.5" />}
-          >
-            Give Coins
-          </Button>
-          <Button size="xs" variant="outline" onClick={() => openInspector(u.userId)}>
-            Manage
-          </Button>
-          <Button
-            size="xs"
-            variant="ghost"
-            onClick={() => {
-              setEditingUser(u);
-              editForm.reset({
-                fullName: u.fullName,
-                role: u.role,
-                isActive: true,
-                isEmailVerified: u.isEmailVerified,
-              });
-            }}
-          >
-            <Edit3 className="h-3.5 w-3.5" />
-          </Button>
-          <Button size="xs" variant="ghost" onClick={() => setDeleteTarget(u)}>
-            <Trash2 className="h-3.5 w-3.5 text-rose-500" />
-          </Button>
-        </div>
-      ),
+      render: (u) => {
+        const editable = canManageTargetRole(u.role);
+        return (
+          <div className="flex justify-end gap-1.5">
+            {editable ? (
+              <>
+                <Button
+                  size="xs"
+                  variant="secondary"
+                  onClick={() => {
+                    setCoinTarget({ userId: u.userId, fullName: u.fullName, email: u.email });
+                    setCoinAmount('100');
+                    setCoinReason('');
+                  }}
+                  leftIcon={<Coins className="h-3.5 w-3.5" />}
+                >
+                  Give Coins
+                </Button>
+                <Button size="xs" variant="outline" onClick={() => openInspector(u.userId)}>
+                  Manage
+                </Button>
+                <Button
+                  size="xs"
+                  variant="ghost"
+                  onClick={() => {
+                    setEditingUser(u);
+                    editForm.reset({
+                      fullName: u.fullName,
+                      role: u.role,
+                      isActive: true,
+                      isEmailVerified: u.isEmailVerified,
+                    });
+                  }}
+                >
+                  <Edit3 className="h-3.5 w-3.5" />
+                </Button>
+                <Button size="xs" variant="ghost" onClick={() => setDeleteTarget(u)}>
+                  <Trash2 className="h-3.5 w-3.5 text-rose-500" />
+                </Button>
+              </>
+            ) : (
+              <Badge variant="neutral">
+                <Lock className="h-3 w-3" />
+                SuperAdmin Only
+              </Badge>
+            )}
+          </div>
+        );
+      },
     },
   ];
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Admin User & Access Management"
-        description="Approve teacher registrations, manage account status, security actions, and roles."
+        title={superAdmin ? 'SuperAdmin User & System Management' : 'User Management (Students & Teachers)'}
+        description={
+          superAdmin
+            ? 'Full platform governance: create Admins, manage all roles, verify accounts, credit coins, and inspect security audits.'
+            : 'Manage Student and Teacher accounts, approve instructors, and grant coins. Admin creation is restricted to SuperAdmin.'
+        }
         actions={
           <Button onClick={() => setCreateOpen(true)} leftIcon={<Plus className="h-4 w-4" />}>
-            Create User
+            {superAdmin ? 'Create User / Admin' : 'Create Student / Teacher'}
           </Button>
         }
       />
+
+      <div
+        className={
+          superAdmin
+            ? 'flex items-center gap-2.5 rounded-xl border border-indigo-200 bg-indigo-50/70 px-4 py-2.5 text-xs text-indigo-900 dark:border-indigo-900/50 dark:bg-indigo-950/30 dark:text-indigo-200'
+            : 'flex items-center gap-2.5 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-2.5 text-xs text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200'
+        }
+      >
+        <ShieldCheck className="h-4 w-4 shrink-0" />
+        {superAdmin ? (
+          <span>
+            <strong>SuperAdmin Mode:</strong> You can manage Students, Teachers, Admins, custom RBAC roles, and every account action across the platform.
+          </span>
+        ) : (
+          <span>
+            <strong>Admin Scope:</strong> You can create, approve, update, and credit coins for <strong>Students &amp; Teachers only</strong>. Creating or managing Admin/SuperAdmin users requires SuperAdmin privileges.
+          </span>
+        )}
+      </div>
 
       <Tabs
         activeTab={tab}
@@ -323,12 +403,7 @@ export function AdminUsersPage() {
                 setPage(1);
               }}
               placeholder="All Roles"
-              options={[
-                { label: 'Student', value: UserRole.Student },
-                { label: 'Teacher', value: UserRole.Teacher },
-                { label: 'Admin', value: UserRole.Admin },
-                { label: 'SuperAdmin', value: UserRole.SuperAdmin },
-              ]}
+              options={assignableRoleOptions}
             />
             <Select
               value={activeFilter}
@@ -380,8 +455,38 @@ export function AdminUsersPage() {
       {tab === 'roles' && (
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
           <Card>
-            <CardHeader title="Dynamic Roles (/api/v1/roles)" />
-            <CardBody>
+            <CardHeader
+              title="Dynamic Roles (/api/v1/roles)"
+              description={superAdmin ? 'SuperAdmin can create & delete custom RBAC roles' : 'Read-only view — SuperAdmin required to modify roles'}
+            />
+            <CardBody className="space-y-4">
+              {superAdmin && (
+                <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-800/40">
+                  <Input
+                    label="New Custom Role Name"
+                    placeholder="e.g. ContentModerator"
+                    value={newRoleName}
+                    onChange={(e) => setNewRoleName(e.target.value)}
+                  />
+                  <div className="flex gap-2">
+                    <Input
+                      placeholder="Short role description..."
+                      value={newRoleDesc}
+                      onChange={(e) => setNewRoleDesc(e.target.value)}
+                    />
+                    <Button
+                      size="sm"
+                      disabled={!newRoleName.trim()}
+                      isLoading={createRoleMutation.isPending}
+                      onClick={() => createRoleMutation.mutate()}
+                      leftIcon={<Plus className="h-3.5 w-3.5" />}
+                    >
+                      Add Role
+                    </Button>
+                  </div>
+                </div>
+              )}
+
               {rolesQuery.isError ? (
                 <ErrorBanner
                   error={rolesQuery.error}
@@ -391,9 +496,22 @@ export function AdminUsersPage() {
               ) : (
                 <div className="space-y-2">
                   {(rolesQuery.data ?? []).map((r) => (
-                    <div key={r.id} className="rounded-xl border border-slate-200 p-3 text-sm dark:border-slate-800">
-                      <p className="font-semibold">{r.name}</p>
-                      <p className="text-xs text-slate-500">{r.description}</p>
+                    <div key={r.id} className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 p-3 text-sm dark:border-slate-800">
+                      <div>
+                        <p className="font-semibold">{r.name}</p>
+                        <p className="text-xs text-slate-500">{r.description}</p>
+                      </div>
+                      {superAdmin && (
+                        <Button
+                          size="xs"
+                          variant="ghost"
+                          isLoading={deleteRoleMutation.isPending}
+                          onClick={() => deleteRoleMutation.mutate(r.id)}
+                          aria-label={`Delete role ${r.name}`}
+                        >
+                          <Trash2 className="h-3.5 w-3.5 text-rose-500" />
+                        </Button>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -451,7 +569,7 @@ export function AdminUsersPage() {
       <Modal
         open={createOpen}
         onClose={() => setCreateOpen(false)}
-        title="Create User (Admin)"
+        title={superAdmin ? 'Create User (Student / Teacher / Admin)' : 'Create Student or Teacher'}
         footer={
           <>
             <Button variant="outline" onClick={() => setCreateOpen(false)}>
@@ -473,11 +591,7 @@ export function AdminUsersPage() {
           <Input label="Password" type="password" error={createForm.formState.errors.password?.message} {...createForm.register('password')} />
           <Select
             label="Role"
-            options={[
-              { label: 'Student', value: UserRole.Student },
-              { label: 'Teacher', value: UserRole.Teacher },
-              { label: 'Admin', value: UserRole.Admin },
-            ]}
+            options={assignableRoleOptions}
             {...createForm.register('role', { valueAsNumber: true })}
           />
           <div className="flex gap-4">
@@ -513,12 +627,7 @@ export function AdminUsersPage() {
           <Input label="Full Name" {...editForm.register('fullName')} />
           <Select
             label="Role"
-            options={[
-              { label: 'Student', value: UserRole.Student },
-              { label: 'Teacher', value: UserRole.Teacher },
-              { label: 'Admin', value: UserRole.Admin },
-              { label: 'SuperAdmin', value: UserRole.SuperAdmin },
-            ]}
+            options={assignableRoleOptions}
             {...editForm.register('role', { valueAsNumber: true })}
           />
           <div className="flex gap-4">

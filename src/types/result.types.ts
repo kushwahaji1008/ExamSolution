@@ -84,3 +84,80 @@ export interface CertificateVerificationResponse {
   message?: string;
   certificate?: PublicCertificateVerification;
 }
+
+export interface LeaderboardEntry {
+  rank: number;
+  resultId: string;
+  userId: string;
+  studentName: string;
+  profilePicture?: string;
+  totalScore: number;
+  maxScore: number;
+  percentage: number;
+  isPassed: boolean;
+  calculatedAt?: string | null;
+  publishedAt?: string | null;
+}
+
+export interface MyExamRankSummary {
+  rank: number;
+  totalStudents: number;
+  percentile: number;
+  resultId: string;
+  userId: string;
+  studentName?: string;
+  profilePicture?: string;
+  totalScore: number;
+  maxScore: number;
+  percentage: number;
+  isPassed: boolean;
+  publishedAt?: string | null;
+}
+
+export interface ExamLeaderboardResponse {
+  examId: string;
+  examTitle: string;
+  examThumbnailUrl?: string;
+  totalParticipants: number;
+  leaderboard: LeaderboardEntry[];
+  myRank?: MyExamRankSummary | null;
+}
+
+export interface MyExamRankItem {
+  resultId: string;
+  examId: string;
+  examTitle: string;
+  examThumbnailUrl?: string;
+  courseId?: string;
+  totalScore: number;
+  maxScore: number;
+  percentage: number;
+  isPassed: boolean;
+  rank: number;
+  totalStudents: number;
+  percentile: number;
+  publishedAt?: string | null;
+}
+
+export interface ReleasedExamSummary {
+  examId: string;
+  examTitle: string;
+  examThumbnailUrl?: string;
+  participantCount: number;
+  topScore: number;
+  maxScore: number;
+  latestPublishedAt?: string | null;
+  myResultId?: string | null;
+  myRank?: number | null;
+  myTotalStudents?: number;
+  myPercentile?: number | null;
+  myScore?: number | null;
+  myPercentage?: number | null;
+  myIsPassed?: boolean | null;
+}
+
+export interface MyRanksOverviewResponse {
+  myRanks: MyExamRankItem[];
+  releasedExams: ReleasedExamSummary[];
+  awaitingReleaseCount: number;
+}

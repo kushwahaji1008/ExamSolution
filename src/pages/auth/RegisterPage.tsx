@@ -12,6 +12,7 @@ import { UserRole } from '@/types/auth.types';
 import { AuthLayout } from '@/components/layouts/AuthLayout';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import { SeoHead } from '@/components/seo/SeoHead';
 
 export function RegisterPage() {
   const [searchParams] = useSearchParams();
@@ -91,6 +92,11 @@ export function RegisterPage() {
       title="Create your account"
       subtitle="Join as a student or instructor to start learning and assessing."
     >
+      <SeoHead
+        title="Register | ExamSolution"
+        description="Create a free ExamSolution account to enroll in courses, attempt exam series, and track merit ranks."
+        canonicalPath="/register"
+      />
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
         {serverError && (
           <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300">
@@ -216,6 +222,12 @@ export function RegisterPage() {
         Already registered?{' '}
         <Link to="/login" className="font-semibold text-indigo-600 hover:text-indigo-500 dark:text-indigo-400">
           Sign in
+        </Link>
+      </p>
+      <p className="mt-2 text-center text-xs text-slate-400">
+        Have questions?{' '}
+        <Link to="/contact" className="font-semibold text-indigo-600 hover:underline dark:text-indigo-400">
+          Contact Us / Request Course
         </Link>
       </p>
     </AuthLayout>

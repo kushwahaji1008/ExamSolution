@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm, type FieldErrors } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -64,6 +64,8 @@ function toUtcIsoOrNull(localValue?: string | null): string | null {
 
 export function ExamBuilderPage() {
   const { examId } = useParams<{ examId: string }>();
+  const [searchParams] = useSearchParams();
+  const initialCourseId = searchParams.get('courseId') ?? '';
   const isEditing = Boolean(examId);
   const navigate = useNavigate();
   const toast = useToast();
@@ -172,7 +174,7 @@ export function ExamBuilderPage() {
   } = useForm<CreateExamFormValues>({
     resolver: zodResolver(createExamSchema),
     defaultValues: {
-      courseId: '',
+      courseId: initialCourseId,
       title: '',
       description: '',
       thumbnailUrl: '',

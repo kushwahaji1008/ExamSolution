@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1200" y2="630" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#312e81"/>
+      <stop offset="55%" stop-color="#4f46e5"/>
+      <stop offset="100%" stop-color="#0ea5e9"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <circle cx="1050" cy="120" r="180" fill="#ffffff" fill-opacity="0.08"/>
+  <circle cx="160" cy="520" r="140" fill="#ffffff" fill-opacity="0.06"/>
+  <rect x="88" y="88" width="72" height="72" rx="18" fill="#ffffff"/>
+  <path d="M124 106L102 117L124 128L146 117L124 106Z" fill="#4f46e5"/>
+  <path d="M111 124V135C111 138.5 116.8 142 124 142C131.2 142 137 138.5 137 135V124L124 130.5L111 124Z" fill="#6366f1"/>
+  <text x="182" y="136" fill="#ffffff" font-family="Inter, Arial, sans-serif" font-size="38" font-weight="800">ExamSolution</text>
+  <text x="88" y="268" fill="#ffffff" font-family="Inter, Arial, sans-serif" font-size="60" font-weight="800">Courses, Exam Series &amp;</text>
+  <text x="88" y="344" fill="#e0e7ff" font-family="Inter, Arial, sans-serif" font-size="60" font-weight="800">Proctored Assessments</text>
+  <text x="88" y="424" fill="#cbd5e1" font-family="Inter, Arial, sans-serif" font-size="28" font-weight="500">Live Classes • Top 15 Merit Ranks • Verified Digital Credentials</text>
+  <rect x="88" y="478" width="248" height="54" rx="14" fill="#ffffff"/>
+  <text x="122" y="513" fill="#4338ca" font-family="Inter, Arial, sans-serif" font-size="22" font-weight="700">Explore Platform →</text>
+</svg>

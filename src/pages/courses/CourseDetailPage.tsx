@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -7,11 +7,14 @@ import {
   ArrowDown,
   ArrowUp,
   CheckCircle2,
+  ClipboardCheck,
+  Clock,
   Coins,
   Edit3,
   Eye,
   FileText,
   Globe,
+  Link2,
   Lock,
   PlayCircle,
   Plus,
@@ -23,6 +26,7 @@ import {
 } from 'lucide-react';
 import { coursesApi } from '@/api/courses.api';
 import { enrollmentApi } from '@/api/enrollment.api';
+import { examsApi } from '@/api/exams.api';
 import { storageApi } from '@/api/storage.api';
 import { walletApi } from '@/api/wallet.api';
 import { useAuth } from '@/context/AuthContext';
@@ -52,6 +56,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { ProtectedMediaViewerModal } from '@/components/media/ProtectedMediaViewer';
 import { ThumbnailImage } from '@/components/ui/ThumbnailImage';
 import { ThumbnailField } from '@/components/ui/ThumbnailField';
+import { SeoHead } from '@/components/seo/SeoHead';
 
 const curriculumTypeLabels: Record<CurriculumType, string> = {
   [CurriculumType.Video]: 'Video',
@@ -63,7 +68,7 @@ const curriculumTypeLabels: Record<CurriculumType, string> = {
 export function CourseDetailPage() {
   const { courseId = '' } = useParams<{ courseId: string }>();
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, isAuthenticated } = useAuth();
   const toast = useToast();
   const queryClient = useQueryClient();
 
@@ -75,6 +80,8 @@ export function CourseDetailPage() {
   const [editCourseOpen, setEditCourseOpen] = useState(false);
   const [addSectionOpen, setAddSectionOpen] = useState(false);
   const [addItemSectionId, setAddItemSectionId] = useState<string | null>(null);
+  const [linkExamOpen, setLinkExamOpen] = useState(false);
+  const [selectedExamToLink, setSelectedExamToLink] = useState('');
   const [newInstructorId, setNewInstructorId] = useState('');
   const [uploadingMedia, setUploadingMedia] = useState(false);
   const [openingItemId, setOpeningItemId] = useState<string | null>(null);
@@ -93,15 +100,28 @@ export function CourseDetailPage() {
     enabled: Boolean(courseId),
   });
 
+  const courseExamsQuery = useQuery({
+    queryKey: ['exams', 'by-course', courseId],
+    queryFn: () => examsApi.getByCourse(courseId),
+    enabled: Boolean(courseId),
+  });
+
+  const allStaffExamsQuery = useQuery({
+    queryKey: queryKeys.exams.all,
+    queryFn: examsApi.getAll,
+    enabled: staff && linkExamOpen,
+  });
+
   const accessQuery = useQuery({
     queryKey: queryKeys.courses.access(courseId),
     queryFn: () => enrollmentApi.checkAccess(courseId),
-    enabled: Boolean(courseId),
+    enabled: Boolean(courseId) && isAuthenticated,
   });
 
   const walletQuery = useQuery({
     queryKey: queryKeys.wallet.balance,
     queryFn: walletApi.getBalance,
+    enabled: isAuthenticated,
   });
 
   const sectionForm = useForm<CreateSectionFormValues>({
@@ -249,6 +269,19 @@ export function CourseDetailPage() {
     onError: (err) => toast.error('Could not remove instructor', extractApiError(err).message),
   });
 
+  const linkExamMutation = useMutation({
+    mutationFn: ({ examId, targetCourseId }: { examId: string; targetCourseId: string }) =>
+      examsApi.linkCourse(examId, targetCourseId),
+    onSuccess: (_, vars) => {
+      toast.success(vars.targetCourseId ? 'Exam linked to course' : 'Exam unlinked from course');
+      setLinkExamOpen(false);
+      setSelectedExamToLink('');
+      queryClient.invalidateQueries({ queryKey: ['exams', 'by-course', courseId] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.exams.all });
+    },
+    onError: (err) => toast.error('Could not update exam link', extractApiError(err).message),
+  });
+
   const handleUploadPdf = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -299,12 +332,16 @@ export function CourseDetailPage() {
   }
 
   const course = courseQuery.data;
+  const linkedExams = courseExamsQuery.data ?? [];
   const effectiveCoursePrice =
     course.discountCoursePrice > 0 && course.discountCoursePrice < course.coursePrice
       ? course.discountCoursePrice
       : course.coursePrice;
   const walletBalance = walletQuery.data?.balance ?? 0;
-  const hasAccess = Boolean(accessQuery.data?.hasAccess) || staff;
+  const hasAccess =
+    staff ||
+    Boolean(accessQuery.data?.hasAccess) ||
+    (isAuthenticated && effectiveCoursePrice === 0);
   const sortedSections = [...course.sections].sort((a, b) => a.orderIndex - b.orderIndex);
 
   const openEditModal = () => {
@@ -327,6 +364,27 @@ export function CourseDetailPage() {
 
   return (
     <div className="space-y-6">
+      <SeoHead
+        title={`${course.title} (${course.courseId}) | ExamSolution`}
+        description={
+          course.description ||
+          `Structured online course "${course.title}" with ${sortedSections.length} curriculum sections and ${linkedExams.length} included exam(s).`
+        }
+        keywords={`${course.title}, ${course.courseId}, online course, syllabus, exam preparation`}
+        canonicalPath={`/courses/${course.courseId}`}
+        structuredData={{
+          '@context': 'https://schema.org',
+          '@type': 'Course',
+          name: course.title,
+          courseCode: course.courseId,
+          description: course.description || 'Structured learning course on ExamSolution',
+          provider: {
+            '@type': 'Organization',
+            name: 'ExamSolution',
+          },
+        }}
+      />
+
       <PageHeader
         breadcrumbs={[{ label: 'Courses', to: '/courses' }, { label: course.courseId }]}
         title={course.title}
@@ -334,12 +392,20 @@ export function CourseDetailPage() {
         actions={
           <>
             {!accessQuery.data?.hasAccess && !staff && (
-              <Button
-                onClick={() => setEnrollConfirmOpen(true)}
-                leftIcon={<Coins className="h-4 w-4" />}
-              >
-                Enroll ({formatCoins(effectiveCoursePrice)})
-              </Button>
+              isAuthenticated ? (
+                <Button
+                  onClick={() => setEnrollConfirmOpen(true)}
+                  leftIcon={<Coins className="h-4 w-4" />}
+                >
+                  Enroll ({formatCoins(effectiveCoursePrice)})
+                </Button>
+              ) : (
+                <Link to={`/login?from=${encodeURIComponent(`/courses/${course.courseId}`)}`}>
+                  <Button leftIcon={<Coins className="h-4 w-4" />}>
+                    Sign In to Enroll ({formatCoins(effectiveCoursePrice)})
+                  </Button>
+                </Link>
+              )
             )}
             {accessQuery.data?.hasAccess && (
               <Badge variant="success" className="px-3 py-1.5">
@@ -534,6 +600,115 @@ export function CourseDetailPage() {
                     </div>
                   );
                 })
+              )}
+            </CardBody>
+          </Card>
+
+          <Card>
+            <CardHeader
+              title="Exams Included in This Course"
+              description={`${linkedExams.length} exam(s) linked to ${course.courseId}`}
+              action={
+                staff && (
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setLinkExamOpen(true)}
+                      leftIcon={<Link2 className="h-4 w-4" />}
+                    >
+                      Link Exam
+                    </Button>
+                    <Link to={`/exams/new?courseId=${encodeURIComponent(course.courseId)}`}>
+                      <Button size="sm" leftIcon={<Plus className="h-4 w-4" />}>
+                        New Course Exam
+                      </Button>
+                    </Link>
+                  </div>
+                )
+              }
+            />
+            <CardBody className="space-y-3">
+              {linkedExams.length === 0 ? (
+                <EmptyState
+                  icon={<ClipboardCheck className="h-5 w-5" />}
+                  title="No exams linked to this course yet"
+                  description={
+                    staff
+                      ? 'Create a course exam or link an existing exam so enrolled students can attempt it here.'
+                      : 'Assessments for this course will appear here once added by the instructor.'
+                  }
+                />
+              ) : (
+                <div className="divide-y divide-slate-100 rounded-xl border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
+                  {linkedExams.map((ex) => (
+                    <div
+                      key={ex.examId}
+                      className="flex flex-wrap items-center justify-between gap-3 p-4"
+                    >
+                      <div className="flex min-w-0 items-center gap-3">
+                        <div className="h-12 w-16 shrink-0 overflow-hidden rounded-lg bg-slate-100 dark:bg-slate-800">
+                          <ThumbnailImage src={ex.thumbnailUrl} alt={ex.title} kind="exam" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <Badge variant="neutral">{ex.examId}</Badge>
+                            {ex.settings?.requireProctoring && <Badge variant="warning">Proctored</Badge>}
+                          </div>
+                          <p className="mt-1 truncate text-sm font-bold text-slate-900 dark:text-white">
+                            {ex.title}
+                          </p>
+                          <p className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                            <span className="inline-flex items-center gap-1">
+                              <Clock className="h-3 w-3" />
+                              {ex.durationMinutes}m
+                            </span>
+                            <span>{ex.questionCount} questions</span>
+                            <span>Pass: {ex.passingMarks}/{ex.totalMarks}</span>
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        {staff && (
+                          <Button
+                            size="xs"
+                            variant="ghost"
+                            aria-label="Unlink exam from course"
+                            onClick={() => linkExamMutation.mutate({ examId: ex.examId, targetCourseId: '' })}
+                          >
+                            <Trash2 className="h-3.5 w-3.5 text-rose-500" />
+                          </Button>
+                        )}
+                        {!isAuthenticated ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() =>
+                              navigate(`/login?from=${encodeURIComponent(`/courses/${course.courseId}`)}`)
+                            }
+                            leftIcon={<Lock className="h-3.5 w-3.5" />}
+                          >
+                            Sign In
+                          </Button>
+                        ) : !hasAccess ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setEnrollConfirmOpen(true)}
+                            leftIcon={<Lock className="h-3.5 w-3.5" />}
+                          >
+                            Enroll to Unlock
+                          </Button>
+                        ) : (
+                          <Link to={`/exams/${ex.examId}`}>
+                            <Button size="sm">Open Exam</Button>
+                          </Link>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
               )}
             </CardBody>
           </Card>
@@ -821,6 +996,43 @@ export function CourseDetailPage() {
         access={viewerAccess}
         onClose={() => setViewerAccess(null)}
       />
+
+      <Modal
+        open={linkExamOpen}
+        onClose={() => setLinkExamOpen(false)}
+        title={`Link Exam to Course ${course.courseId}`}
+        size="sm"
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setLinkExamOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              disabled={!selectedExamToLink}
+              isLoading={linkExamMutation.isPending}
+              onClick={() =>
+                selectedExamToLink &&
+                linkExamMutation.mutate({ examId: selectedExamToLink, targetCourseId: course.courseId })
+              }
+            >
+              Link Exam
+            </Button>
+          </>
+        }
+      >
+        <Select
+          label="Select Existing Exam"
+          placeholder="Choose an exam..."
+          value={selectedExamToLink}
+          onChange={(e) => setSelectedExamToLink(e.target.value)}
+          options={(allStaffExamsQuery.data ?? [])
+            .filter((e) => e.courseId !== course.courseId)
+            .map((e) => ({
+              label: `${e.examId} — ${e.title}`,
+              value: e.examId,
+            }))}
+        />
+      </Modal>
     </div>
   );
 }

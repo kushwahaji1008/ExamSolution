@@ -184,9 +184,31 @@ export const examsApi = {
     return data;
   },
 
+  getByCourse: async (courseId: string): Promise<ExamDto[]> => {
+    const { data } = await apiClient.get<ExamDto[]>(`/api/v1/exams/by-course/${encodeURIComponent(courseId)}`);
+    return data;
+  },
+
+  linkCourse: async (examId: string, courseId: string): Promise<MessageResponse> => {
+    const { data } = await apiClient.post<MessageResponse>(`/api/v1/exams/${examId}/course`, { courseId });
+    return data;
+  },
+
   // Exam Series
-  getAllSeries: async (): Promise<ExamSeries[]> => {
-    const { data } = await apiClient.get<ExamSeries[]>('/api/v1/exam-series');
+  searchSeries: async (search?: string): Promise<ExamSeries[]> => {
+    const trimmed = search?.trim();
+    const { data } = await apiClient.get<ExamSeries[]>('/api/v1/exam-series', {
+      params: trimmed ? { search: trimmed } : undefined,
+    });
+    return data;
+  },
+
+  getAllSeries: async (): Promise<ExamSeries[]> => examsApi.searchSeries(),
+
+  getSeriesExams: async (seriesId: string): Promise<{ series: ExamSeries; exams: ExamDto[] }> => {
+    const { data } = await apiClient.get<{ series: ExamSeries; exams: ExamDto[] }>(
+      `/api/v1/exam-series/${encodeURIComponent(seriesId)}/exams`,
+    );
     return data;
   },
 

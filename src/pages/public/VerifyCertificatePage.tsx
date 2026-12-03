@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Card, CardBody } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
+import { SeoHead } from '@/components/seo/SeoHead';
 
 export function VerifyCertificatePage() {
   const { code: routeCode } = useParams<{ code: string }>();
@@ -56,6 +57,11 @@ export function VerifyCertificatePage() {
 
   return (
     <div className="min-h-screen bg-slate-50 px-4 py-10 sm:px-6 dark:bg-slate-950">
+      <SeoHead
+        title="Verify Digital Certificate | ExamSolution"
+        description="Verify the authenticity of any official ExamSolution credential using its unique 10-character verification code."
+        canonicalPath="/verify-certificate"
+      />
       <div className="mx-auto max-w-xl">
         <div className="mb-8 flex items-center justify-between">
           <Link to="/" className="flex items-center gap-2.5">

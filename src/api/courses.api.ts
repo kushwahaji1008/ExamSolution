@@ -11,10 +11,15 @@ import type {
 import type { MessageResponse } from '@/types/common.types';
 
 export const coursesApi = {
-  getAll: async (): Promise<Course[]> => {
-    const { data } = await apiClient.get<Course[]>('/api/v1/courses');
+  search: async (search?: string): Promise<Course[]> => {
+    const trimmed = search?.trim();
+    const { data } = await apiClient.get<Course[]>('/api/v1/courses', {
+      params: trimmed ? { search: trimmed } : undefined,
+    });
     return data;
   },
+
+  getAll: async (): Promise<Course[]> => coursesApi.search(),
 
   getById: async (courseId: string): Promise<Course> => {
     const { data } = await apiClient.get<Course>(`/api/v1/courses/${courseId}`);

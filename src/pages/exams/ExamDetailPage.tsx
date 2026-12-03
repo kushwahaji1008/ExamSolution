@@ -135,15 +135,50 @@ export function ExamDetailPage() {
   const studentExamAttempts = (myAttemptsQuery.data ?? []).filter((a) => a.examId === exam.examId);
   const activeAttempt = studentExamAttempts.find((a) => a.status === AttemptStatus.InProgress);
   const hasCompletedAttempt = studentExamAttempts.some((a) => a.status !== AttemptStatus.InProgress);
+  const linkedSeries = accessDetail?.containingSeries ?? [];
+  const isLinkedToCourseOrSeries = Boolean(exam.courseId) || linkedSeries.length > 0;
   const totalQuestions =
     exam.questionCount ??
     (exam.questionIds?.length ?? 0) +
       (exam.sections ?? []).reduce((sum, s) => sum + (s.questionCount ?? s.questionIds?.length ?? 0), 0);
 
+  if (isStudent && !examAccessQuery.isLoading && accessDetail && !isLinkedToCourseOrSeries) {
+    return (
+      <div className="space-y-6">
+        <PageHeader
+          breadcrumbs={[{ label: 'Exam Series', to: '/exams' }, { label: exam.examId }]}
+          title={exam.title}
+          description="Exams are accessed exclusively through their linked Course or Exam Series."
+        />
+        <EmptyState
+          icon={<Layers className="h-6 w-6" />}
+          title="Exam Not Linked to a Course or Exam Series"
+          description="Standalone exams are hidden from direct access. Please open exams from an enrolled Course or Exam Series."
+          action={
+            <div className="flex flex-wrap justify-center gap-2">
+              <Link to="/exams">
+                <Button leftIcon={<Layers className="h-4 w-4" />}>Browse Exam Series</Button>
+              </Link>
+              <Link to="/courses">
+                <Button variant="outline">Browse Courses</Button>
+              </Link>
+            </div>
+          }
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       <PageHeader
-        breadcrumbs={[{ label: 'Exams', to: '/exams' }, { label: exam.examId }]}
+        breadcrumbs={
+          linkedSeries[0]
+            ? [{ label: 'Exam Series', to: '/exams' }, { label: linkedSeries[0].title, to: `/exams/series/${linkedSeries[0].seriesId}` }, { label: exam.examId }]
+            : exam.courseId
+              ? [{ label: 'Courses', to: '/courses' }, { label: exam.courseId, to: `/courses/${exam.courseId}` }, { label: exam.examId }]
+              : [{ label: 'Exams', to: '/exams' }, { label: exam.examId }]
+        }
         title={exam.title}
         description={exam.description || 'Exam configuration and delivery portal'}
         actions={
@@ -174,6 +209,12 @@ export function ExamDetailPage() {
                 <Link to={`/courses/${accessDetail.courseId}`}>
                   <Button leftIcon={<Lock className="h-4 w-4" />}>
                     Enroll in Course to Unlock
+                  </Button>
+                </Link>
+              ) : linkedSeries[0] ? (
+                <Link to={`/exams/series/${linkedSeries[0].seriesId}`}>
+                  <Button leftIcon={<Layers className="h-4 w-4" />}>
+                    Open {linkedSeries[0].title} to Enroll
                   </Button>
                 </Link>
               ) : (

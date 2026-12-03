@@ -13,6 +13,7 @@ import { AuthLayout } from '@/components/layouts/AuthLayout';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Checkbox } from '@/components/ui/Checkbox';
+import { SeoHead } from '@/components/seo/SeoHead';
 
 export function LoginPage() {
   const navigate = useNavigate();
@@ -163,8 +164,13 @@ export function LoginPage() {
   return (
     <AuthLayout
       title="Welcome back"
-      subtitle="Sign in to access your courses, exams, and analytics."
+      subtitle="Sign in to access your courses, exam series, and analytics."
     >
+      <SeoHead
+        title="Sign In | ExamSolution"
+        description="Sign in to your ExamSolution student, teacher, or administrator workspace."
+        canonicalPath="/login"
+      />
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
         {serverError && (
           <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300">
@@ -234,6 +240,12 @@ export function LoginPage() {
         New to ExamSolution?{' '}
         <Link to="/register" className="font-semibold text-indigo-600 hover:text-indigo-500 dark:text-indigo-400">
           Create an account
+        </Link>
+      </p>
+      <p className="mt-2 text-center text-xs text-slate-400">
+        Need help or want to request a Course / Exam Series?{' '}
+        <Link to="/contact" className="font-semibold text-indigo-600 hover:underline dark:text-indigo-400">
+          Contact Us
         </Link>
       </p>
     </AuthLayout>

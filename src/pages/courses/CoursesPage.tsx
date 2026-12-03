@@ -8,6 +8,7 @@ import { coursesApi } from '@/api/courses.api';
 import { enrollmentApi } from '@/api/enrollment.api';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
+import { useDebounce } from '@/hooks/useDebounce';
 import { queryKeys } from '@/lib/queryClient';
 import { extractApiError, formatCoins, isStaffRole } from '@/lib/utils';
 import { createCourseSchema, type CreateCourseFormValues } from '@/schemas/course.schemas';
@@ -26,6 +27,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorBanner } from '@/components/ui/ErrorBanner';
 import { ThumbnailImage } from '@/components/ui/ThumbnailImage';
 import { ThumbnailField } from '@/components/ui/ThumbnailField';
+import { SeoHead } from '@/components/seo/SeoHead';
 
 const levelLabels: Record<CourseLevel, string> = {
   [CourseLevel.Beginner]: 'Beginner',
@@ -46,25 +48,27 @@ const statusBadge = (status: CourseStatus) => {
 };
 
 export function CoursesPage() {
-  const { user } = useAuth();
+  const { user, isAuthenticated } = useAuth();
   const toast = useToast();
   const queryClient = useQueryClient();
   const staff = isStaffRole(user?.role);
 
   const [tab, setTab] = useState<'all' | 'enrolled'>('all');
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebounce(search, 250);
   const [levelFilter, setLevelFilter] = useState<string>('');
   const [statusFilter, setStatusFilter] = useState<string>('');
   const [createOpen, setCreateOpen] = useState(false);
 
   const coursesQuery = useQuery({
-    queryKey: queryKeys.courses.all,
-    queryFn: coursesApi.getAll,
+    queryKey: ['courses', 'all', debouncedSearch.trim()],
+    queryFn: () => coursesApi.search(debouncedSearch),
   });
 
   const enrollmentsQuery = useQuery({
     queryKey: queryKeys.courses.myEnrollments,
     queryFn: enrollmentApi.getMyCourses,
+    enabled: isAuthenticated,
   });
 
   const enrolledCourseIds = useMemo(
@@ -113,11 +117,12 @@ export function CoursesPage() {
       if (levelFilter !== '' && course.level !== Number(levelFilter)) return false;
       if (statusFilter !== '' && course.status !== Number(statusFilter)) return false;
       if (search.trim()) {
-        const q = search.toLowerCase();
+        const q = search.trim().toLowerCase();
         const matches =
           course.title.toLowerCase().includes(q) ||
           course.description.toLowerCase().includes(q) ||
-          course.courseId.toLowerCase().includes(q);
+          course.courseId.toLowerCase().includes(q) ||
+          (course.id ?? '').toLowerCase().includes(q);
         if (!matches) return false;
       }
       return true;
@@ -126,9 +131,28 @@ export function CoursesPage() {
 
   return (
     <div className="space-y-6">
+      <SeoHead
+        title="Courses & Guided Learning Programs | ExamSolution"
+        description="Search and enroll in structured courses by name or Course ID, with video lectures, protected PDF notes, and linked assessments."
+        keywords="online courses, course catalog, exam prep courses, structured curriculum, ExamSolution"
+        canonicalPath="/courses"
+        structuredData={{
+          '@context': 'https://schema.org',
+          '@type': 'ItemList',
+          name: 'ExamSolution Course Catalog',
+          numberOfItems: filteredCourses.length,
+          itemListElement: filteredCourses.slice(0, 20).map((c, idx) => ({
+            '@type': 'ListItem',
+            position: idx + 1,
+            name: `${c.title} (${c.courseId})`,
+            url: typeof window !== 'undefined' ? `${window.location.origin}/courses/${c.courseId}` : `/courses/${c.courseId}`,
+          })),
+        }}
+      />
+
       <PageHeader
         title="Courses & Curriculum"
-        description="Browse structured courses, manage syllabus sections, and enroll using your wallet coins."
+        description="Search courses by name or ID (e.g. CRS-123456), inspect included exams, and enroll seamlessly."
         actions={
           staff && (
             <Button leftIcon={<Plus className="h-4 w-4" />} onClick={() => setCreateOpen(true)}>
@@ -142,15 +166,19 @@ export function CoursesPage() {
         <Tabs
           activeTab={tab}
           onChange={setTab}
-          tabs={[
-            { id: 'all', label: 'Course Catalog', count: coursesQuery.data?.length ?? 0 },
-            { id: 'enrolled', label: 'My Enrolled', count: enrolledCourseIds.size },
-          ]}
+          tabs={
+            isAuthenticated
+              ? [
+                  { id: 'all', label: 'Course Catalog', count: coursesQuery.data?.length ?? 0 },
+                  { id: 'enrolled', label: 'My Enrolled', count: enrolledCourseIds.size },
+                ]
+              : [{ id: 'all', label: 'Course Catalog', count: coursesQuery.data?.length ?? 0 }]
+          }
         />
 
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 md:w-auto">
           <Input
-            placeholder="Search courses..."
+            placeholder="Search by course name or ID (CRS-...)..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             leftIcon={<Search className="h-4 w-4" />}

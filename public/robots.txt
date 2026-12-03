@@ -1,0 +1,22 @@
+User-agent: *
+Allow: /
+Allow: /courses
+Allow: /exams
+Allow: /contact
+Allow: /verify-certificate
+Allow: /login
+Allow: /register
+
+Disallow: /admin/
+Disallow: /dashboard
+Disallow: /profile
+Disallow: /wallet
+Disallow: /notifications
+Disallow: /exam-attempt/
+Disallow: /results/
+Disallow: /ranks
+Disallow: /proctoring
+Disallow: /question-bank
+Disallow: /api/
+
+Sitemap: /sitemap.xml
