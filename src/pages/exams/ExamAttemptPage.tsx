@@ -21,6 +21,7 @@ import { useToast } from '@/context/ToastContext';
 import { useSignalR } from '@/hooks/useSignalR';
 import { queryKeys } from '@/lib/queryClient';
 import { extractApiError, formatCountdown } from '@/lib/utils';
+import { formatOptionDisplayId, formatQuestionDisplayId } from '@/lib/examDisplayIds';
 import { useExamAttemptStore } from '@/store/useExamAttemptStore';
 import { AttemptStatus, type SaveResponseResult, type SubmitAnswerRequest } from '@/types/exam.types';
 import { SnapshotType, ViolationSeverity, ViolationType, type AIAnalysis } from '@/types/proctoring.types';
@@ -516,7 +517,10 @@ export function ExamAttemptPage() {
           {/* Active Question Card */}
           <Card className="lg:col-span-3">
             <CardHeader
-              title={`Question ${currentIdx + 1} of ${questions.length}`}
+              title={`Question ${currentIdx + 1} of ${questions.length} · ID #${
+                currentQuestion.displayQuestionId ||
+                formatQuestionDisplayId(exam?.examId ?? attemptQuery.data?.examId, currentIdx + 1)
+              }`}
               description={`${currentSection ? `${currentSection.title} · ` : ''}${QuestionType[currentQuestion.type]} · +${currentQuestionMarks} marks${currentQuestionNeg > 0 ? ` / -${currentQuestionNeg} wrong` : ''}`}
               action={
                 <Button
@@ -544,8 +548,12 @@ export function ExamAttemptPage() {
               {(currentQuestion.type === QuestionType.MCQ ||
                 currentQuestion.type === QuestionType.TrueFalse) && (
                 <div className="space-y-2.5">
-                  {currentQuestion.options.map((opt) => {
+                  {currentQuestion.options.map((opt, optIdx) => {
                     const selected = currentAns.selectedOption === opt.id;
+                    const qDisplayId =
+                      currentQuestion.displayQuestionId ||
+                      formatQuestionDisplayId(exam?.examId ?? attemptQuery.data?.examId, currentIdx + 1);
+                    const optDisplayId = opt.displayId || formatOptionDisplayId(qDisplayId, optIdx + 1);
                     return (
                       <button
                         key={opt.id}
@@ -559,20 +567,25 @@ export function ExamAttemptPage() {
                         }
                         className={
                           selected
-                            ? 'flex w-full cursor-pointer items-center gap-3 rounded-xl border-2 border-indigo-600 bg-indigo-50/70 px-4 py-3 text-left text-sm font-medium text-indigo-950 dark:border-indigo-500 dark:bg-indigo-950/50 dark:text-white'
-                            : 'flex w-full cursor-pointer items-center gap-3 rounded-xl border border-slate-200 px-4 py-3 text-left text-sm text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800/50'
+                            ? 'flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border-2 border-indigo-600 bg-indigo-50/70 px-4 py-3 text-left text-sm font-medium text-indigo-950 dark:border-indigo-500 dark:bg-indigo-950/50 dark:text-white'
+                            : 'flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border border-slate-200 px-4 py-3 text-left text-sm text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800/50'
                         }
                       >
-                        <span
-                          className={
-                            selected
-                              ? 'flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-white'
-                              : 'h-5 w-5 shrink-0 rounded-full border border-slate-300 dark:border-slate-600'
-                          }
-                        >
-                          {selected && <CheckCircle2 className="h-3.5 w-3.5" />}
+                        <div className="flex min-w-0 items-center gap-3">
+                          <span
+                            className={
+                              selected
+                                ? 'flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-white'
+                                : 'h-5 w-5 shrink-0 rounded-full border border-slate-300 dark:border-slate-600'
+                            }
+                          >
+                            {selected && <CheckCircle2 className="h-3.5 w-3.5" />}
+                          </span>
+                          <span>{opt.text}</span>
+                        </div>
+                        <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                          {optDisplayId}
                         </span>
-                        <span>{opt.text}</span>
                       </button>
                     );
                   })}
@@ -581,8 +594,12 @@ export function ExamAttemptPage() {
 
               {currentQuestion.type === QuestionType.MultipleCorrect && (
                 <div className="space-y-2.5">
-                  {currentQuestion.options.map((opt) => {
+                  {currentQuestion.options.map((opt, optIdx) => {
                     const selected = (currentAns.selectedOptions ?? []).includes(opt.id);
+                    const qDisplayId =
+                      currentQuestion.displayQuestionId ||
+                      formatQuestionDisplayId(exam?.examId ?? attemptQuery.data?.examId, currentIdx + 1);
+                    const optDisplayId = opt.displayId || formatOptionDisplayId(qDisplayId, optIdx + 1);
                     return (
                       <button
                         key={opt.id}
@@ -594,12 +611,17 @@ export function ExamAttemptPage() {
                         }}
                         className={
                           selected
-                            ? 'flex w-full cursor-pointer items-center gap-3 rounded-xl border-2 border-indigo-600 bg-indigo-50/70 px-4 py-3 text-left text-sm font-medium dark:border-indigo-500 dark:bg-indigo-950/50'
-                            : 'flex w-full cursor-pointer items-center gap-3 rounded-xl border border-slate-200 px-4 py-3 text-left text-sm hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800/50'
+                            ? 'flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border-2 border-indigo-600 bg-indigo-50/70 px-4 py-3 text-left text-sm font-medium dark:border-indigo-500 dark:bg-indigo-950/50'
+                            : 'flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border border-slate-200 px-4 py-3 text-left text-sm hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800/50'
                         }
                       >
-                        <input type="checkbox" readOnly checked={selected} className="h-4 w-4 rounded" />
-                        <span>{opt.text}</span>
+                        <div className="flex min-w-0 items-center gap-3">
+                          <input type="checkbox" readOnly checked={selected} className="h-4 w-4 rounded" />
+                          <span>{opt.text}</span>
+                        </div>
+                        <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                          {optDisplayId}
+                        </span>
                       </button>
                     );
                   })}
@@ -709,6 +731,7 @@ export function ExamAttemptPage() {
                       <button
                         key={q.id}
                         type="button"
+                        title={`Question ID #${q.displayQuestionId || formatQuestionDisplayId(exam?.examId ?? attemptQuery.data?.examId, i + 1)}`}
                         onClick={() => setCurrentIdx(i)}
                         className={
                           active

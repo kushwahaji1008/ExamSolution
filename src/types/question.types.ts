@@ -19,6 +19,7 @@ export enum QuestionStatus {
 
 export interface QuestionOption {
   id: string;
+  displayId?: string;
   text: string;
   imageUrl?: string | null;
 }
@@ -32,6 +33,7 @@ export interface ReviewLog {
 
 export interface QuestionDto {
   id: string;
+  displayQuestionId?: string;
   questionText: string;
   type: QuestionType;
   options: QuestionOption[];

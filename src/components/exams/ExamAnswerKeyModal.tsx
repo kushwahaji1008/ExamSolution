@@ -12,6 +12,7 @@ import {
 import { examsApi } from '@/api/exams.api';
 import { useToast } from '@/context/ToastContext';
 import { downloadBlob, extractApiError } from '@/lib/utils';
+import { formatOptionDisplayId, formatQuestionDisplayId } from '@/lib/examDisplayIds';
 import type {
   AnswerKeyQuestionRow,
   ExamAnswerKeyEvaluationSummary,
@@ -195,6 +196,7 @@ export function ExamAnswerKeyModal({
     const draft = drafts[row.questionId] ?? { correctOptions: [], correctAnswer: '' };
     const isMulti = row.type.toLowerCase().includes('multiple');
     const hasChoices = row.options && row.options.length > 0;
+    const displayQId = row.displayQuestionId ?? formatQuestionDisplayId(examId, index + 1);
 
     return (
       <div
@@ -204,7 +206,7 @@ export function ExamAnswerKeyModal({
         <div className="flex flex-wrap items-start justify-between gap-2">
           <p className="text-sm font-medium text-slate-900 dark:text-white">
             <span className="mr-1.5 font-mono text-xs font-bold text-indigo-600 dark:text-indigo-400">
-              Q{index + 1}.
+              Q{index + 1} (#{displayQId}).
             </span>
             {row.questionText}
           </p>
@@ -220,8 +222,9 @@ export function ExamAnswerKeyModal({
 
         {hasChoices ? (
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            {row.options.map((opt) => {
+            {row.options.map((opt, optIdx) => {
               const selected = draft.correctOptions.includes(opt.id);
+              const displayOptId = opt.displayId ?? formatOptionDisplayId(displayQId, optIdx + 1);
               return (
                 <button
                   key={opt.id}
@@ -235,6 +238,9 @@ export function ExamAnswerKeyModal({
                 >
                   <span className="min-w-0">
                     <span className="mr-1.5 font-mono font-bold">{opt.label}.</span>
+                    <span className="mr-1.5 rounded bg-slate-100 px-1 py-0.5 font-mono text-[10px] text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                      {displayOptId}
+                    </span>
                     {opt.text}
                   </span>
                   {selected && <Check className="h-4 w-4 shrink-0 text-emerald-600" />}

@@ -11,6 +11,7 @@ import { QuestionStatus, QuestionType, type QuestionDto, type QuestionOption } f
 
 interface AttemptQuestionApiItem {
   id: string;
+  displayQuestionId?: string;
   questionText: string;
   type: QuestionType | string;
   options: QuestionOption[];
@@ -51,6 +52,7 @@ export const attemptsApi = {
     const { data } = await apiClient.get<AttemptQuestionApiItem[]>(`/api/v1/attempts/${attemptId}/questions`);
     return data.map((q) => ({
       id: q.id,
+      displayQuestionId: q.displayQuestionId,
       questionText: q.questionText,
       type: normalizeQuestionType(q.type),
       options: q.options ?? [],

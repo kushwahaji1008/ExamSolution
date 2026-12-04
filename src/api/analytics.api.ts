@@ -1,11 +1,14 @@
 import { apiClient } from '@/lib/apiClient';
 import type {
+  AdminAdvancedAnalyticsSnapshot,
   AdminDashboardStats,
+  AdvancedExamAnalyticsSnapshot,
   AnalyticsReport,
   CreateReportRequest,
   InstructorDashboardStats,
   PlatformOverviewStats,
   StudentDashboardStats,
+  TeacherAdvancedAnalyticsSnapshot,
 } from '@/types/analytics.types';
 
 export const analyticsApi = {
@@ -96,6 +99,23 @@ export const analyticsApi = {
 
   deleteReport: async (reportId: string): Promise<{ success: boolean }> => {
     const { data } = await apiClient.delete<{ success: boolean }>(`/api/v1/analytics/reports/${reportId}`);
+    return data;
+  },
+
+  getTeacherAdvanced: async (teacherId?: string): Promise<TeacherAdvancedAnalyticsSnapshot> => {
+    const { data } = await apiClient.get<TeacherAdvancedAnalyticsSnapshot>('/api/v1/analytics/teacher/advanced', {
+      params: teacherId ? { teacherId } : undefined,
+    });
+    return data;
+  },
+
+  getAdminAdvanced: async (): Promise<AdminAdvancedAnalyticsSnapshot> => {
+    const { data } = await apiClient.get<AdminAdvancedAnalyticsSnapshot>('/api/v1/analytics/admin/advanced');
+    return data;
+  },
+
+  getExamAdvanced: async (examId: string): Promise<AdvancedExamAnalyticsSnapshot> => {
+    const { data } = await apiClient.get<AdvancedExamAnalyticsSnapshot>(`/api/v1/analytics/exams/${examId}/advanced`);
     return data;
   },
 };

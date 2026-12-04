@@ -188,7 +188,7 @@ export function LandingPage() {
                     {featuredCourses.map((course) => (
                       <Link key={course.courseId} to={`/courses/${course.courseId}`}>
                         <Card className="flex h-full flex-col justify-between overflow-hidden transition-all hover:border-indigo-300 dark:hover:border-indigo-700">
-                          <div className="h-32 w-full overflow-hidden bg-slate-100 dark:bg-slate-800">
+                          <div className="aspect-video w-full overflow-hidden bg-slate-100 dark:bg-slate-800">
                             <ThumbnailImage src={course.thumbnailUrl} alt={course.title} kind="course" />
                           </div>
                           <CardBody>
@@ -234,7 +234,7 @@ export function LandingPage() {
                     {series.slice(0, 3).map((item) => (
                       <Link key={item.seriesId} to={`/exams/series/${item.seriesId}`}>
                         <Card className="h-full overflow-hidden transition-all hover:border-indigo-300 dark:hover:border-indigo-700">
-                          <div className="h-32 w-full overflow-hidden bg-slate-100 dark:bg-slate-800">
+                          <div className="aspect-video w-full overflow-hidden bg-slate-100 dark:bg-slate-800">
                             <ThumbnailImage src={item.thumbnailUrl} alt={item.title} kind="series" />
                           </div>
                           <CardBody>

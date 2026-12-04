@@ -56,12 +56,14 @@ export interface ExamAnswerKeyItem {
 
 export interface AnswerKeyOptionItem {
   id: string;
+  displayId?: string;
   label: string;
   text: string;
 }
 
 export interface AnswerKeyQuestionRow {
   questionId: string;
+  displayQuestionId?: string;
   questionText: string;
   type: string;
   options: AnswerKeyOptionItem[];

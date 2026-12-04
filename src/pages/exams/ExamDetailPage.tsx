@@ -20,6 +20,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 import { queryKeys } from '@/lib/queryClient';
 import { extractApiError, formatCoins, formatDate, isStaffRole, sanitizeHtml } from '@/lib/utils';
+import { getExamScheduleState } from '@/lib/examDisplayIds';
 import { AttemptStatus, ExamStatus, ExamType } from '@/types/exam.types';
 import { UserRole } from '@/types/auth.types';
 import { PageHeader } from '@/components/layouts/PageHeader';
@@ -137,6 +138,7 @@ export function ExamDetailPage() {
   const hasCompletedAttempt = studentExamAttempts.some((a) => a.status !== AttemptStatus.InProgress);
   const linkedSeries = accessDetail?.containingSeries ?? [];
   const isLinkedToCourseOrSeries = Boolean(exam.courseId) || linkedSeries.length > 0;
+  const schedule = getExamScheduleState(exam.scheduledStartTime, exam.scheduledEndTime);
   const totalQuestions =
     exam.questionCount ??
     (exam.questionIds?.length ?? 0) +
@@ -198,13 +200,19 @@ export function ExamDetailPage() {
                   </Button>
                 </Link>
               ) : hasExamAccess ? (
-                <Button
-                  onClick={() => startAttemptMutation.mutate()}
-                  isLoading={startAttemptMutation.isPending}
-                  leftIcon={<Play className="h-4 w-4" />}
-                >
-                  Start Exam (1 Attempt)
-                </Button>
+                schedule.isBeforeStart ? (
+                  <Button disabled variant="outline" leftIcon={<Lock className="h-4 w-4" />}>
+                    Locked Until {exam.scheduledStartTime ? formatDate(exam.scheduledStartTime, true) : 'Start'}
+                  </Button>
+                ) : (
+                  <Button
+                    onClick={() => startAttemptMutation.mutate()}
+                    isLoading={startAttemptMutation.isPending}
+                    leftIcon={<Play className="h-4 w-4" />}
+                  >
+                    Start Exam (1 Attempt)
+                  </Button>
+                )
               ) : accessDetail?.courseId ? (
                 <Link to={`/courses/${accessDetail.courseId}`}>
                   <Button leftIcon={<Lock className="h-4 w-4" />}>
@@ -276,9 +284,33 @@ export function ExamDetailPage() {
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
-          <div className="h-48 overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 shadow-xs sm:h-56 dark:border-slate-800 dark:bg-slate-900">
+          <div className="aspect-video w-full overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 shadow-xs dark:border-slate-800 dark:bg-slate-900">
             <ThumbnailImage src={exam.thumbnailUrl} alt={exam.title} kind="exam" />
           </div>
+
+          {isStudent && schedule.isBeforeStart && exam.scheduledStartTime && (
+            <div className="flex items-center gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200">
+              <Lock className="h-5 w-5 shrink-0" />
+              <div>
+                <p className="font-bold">Exam Scheduled for Future Start</p>
+                <p className="text-xs">
+                  This exam will unlock automatically at <strong>{formatDate(exam.scheduledStartTime, true)}</strong>. It cannot be opened before the scheduled start time.
+                </p>
+              </div>
+            </div>
+          )}
+
+          {isStudent && !schedule.isBeforeStart && schedule.isAfterEnd && exam.scheduledEndTime && (
+            <div className="flex items-center gap-3 rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-900 dark:border-sky-800/60 dark:bg-sky-950/30 dark:text-sky-200">
+              <Clock className="h-5 w-5 shrink-0" />
+              <div>
+                <p className="font-bold">Scheduled Window Ended — Still Open for Attempt</p>
+                <p className="text-xs">
+                  The original schedule window ended on {formatDate(exam.scheduledEndTime, true)}, but you may still open and complete your single attempt.
+                </p>
+              </div>
+            </div>
+          )}
 
           {isStudent && !hasExamAccess && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200">
@@ -512,6 +544,18 @@ export function ExamDetailPage() {
                 <span className="text-slate-500">Version</span>
                 <span className="font-mono">{exam.version}</span>
               </div>
+              {exam.scheduledStartTime && (
+                <div className="flex justify-between gap-2">
+                  <span className="text-slate-500">Starts</span>
+                  <span className="text-right font-medium">{formatDate(exam.scheduledStartTime, true)}</span>
+                </div>
+              )}
+              {exam.scheduledEndTime && (
+                <div className="flex justify-between gap-2">
+                  <span className="text-slate-500">Schedule End</span>
+                  <span className="text-right font-medium">{formatDate(exam.scheduledEndTime, true)}</span>
+                </div>
+              )}
             </CardBody>
           </Card>
         </div>

@@ -22,10 +22,10 @@ import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 import { queryKeys } from '@/lib/queryClient';
 import { extractApiError, formatCoins, formatDate, isAdminRole, isStaffRole } from '@/lib/utils';
+import { getExamScheduleState } from '@/lib/examDisplayIds';
 import { AttemptStatus, ExamStatus } from '@/types/exam.types';
 import { UserRole } from '@/types/auth.types';
 import { PageHeader } from '@/components/layouts/PageHeader';
-import { Card, CardBody } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -65,6 +65,7 @@ export function ExamSeriesDetailPage() {
   const isStudent = user?.role === UserRole.Student;
 
   const [examSearch, setExamSearch] = useState('');
+  const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
   const [buyConfirmOpen, setBuyConfirmOpen] = useState(false);
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [selectedExamToAdd, setSelectedExamToAdd] = useState('');
@@ -155,15 +156,23 @@ export function ExamSeriesDetailPage() {
   }, [myAttemptsQuery.data]);
 
   const filteredExams = useMemo(() => {
-    if (!examSearch.trim()) return exams;
     const q = examSearch.trim().toLowerCase();
-    return exams.filter(
-      (ex) =>
-        ex.title.toLowerCase().includes(q) ||
-        ex.examId.toLowerCase().includes(q) ||
-        (ex.description ?? '').toLowerCase().includes(q),
-    );
-  }, [exams, examSearch]);
+    const list = q
+      ? exams.filter(
+          (ex) =>
+            ex.title.toLowerCase().includes(q) ||
+            ex.examId.toLowerCase().includes(q) ||
+            (ex.description ?? '').toLowerCase().includes(q),
+        )
+      : [...exams];
+
+    list.sort((a, b) => {
+      const ta = new Date(a.createdAt || 0).getTime();
+      const tb = new Date(b.createdAt || 0).getTime();
+      return sortOrder === 'newest' ? tb - ta : ta - tb;
+    });
+    return list;
+  }, [exams, examSearch, sortOrder]);
 
   if (seriesQuery.isLoading) {
     return (
@@ -257,23 +266,35 @@ export function ExamSeriesDetailPage() {
       />
 
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
-        <div className="h-44 w-full overflow-hidden bg-slate-100 sm:h-52 dark:bg-slate-800">
-          <ThumbnailImage src={series.thumbnailUrl} alt={series.title} kind="series" />
-        </div>
-        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 text-xs text-slate-600 dark:text-slate-300">
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="info">
-              <Layers className="h-3 w-3" />
-              {series.seriesId}
-            </Badge>
-            <Badge variant={series.isPublished ? 'success' : 'warning'}>
-              {series.isPublished ? 'Published' : 'Draft'}
-            </Badge>
-            <span>{exams.length} exam(s) inside this series</span>
+        <div className="grid grid-cols-1 lg:grid-cols-12">
+          <div className="aspect-video w-full overflow-hidden bg-slate-100 lg:col-span-5 dark:bg-slate-800">
+            <ThumbnailImage src={series.thumbnailUrl} alt={series.title} kind="series" />
           </div>
-          <span className="font-bold text-indigo-600 dark:text-indigo-400">
-            {formatCoins(effectivePrice)}
-          </span>
+          <div className="flex flex-col justify-between gap-4 p-5 lg:col-span-7">
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge variant="info">
+                  <Layers className="h-3 w-3" />
+                  {series.seriesId}
+                </Badge>
+                <Badge variant={series.isPublished ? 'success' : 'warning'}>
+                  {series.isPublished ? 'Published' : 'Draft'}
+                </Badge>
+                <span className="text-xs text-slate-500 dark:text-slate-400">
+                  {exams.length} exam(s) inside this series
+                </span>
+              </div>
+              <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+                {series.description || 'Structured exam series featuring curated mock tests and assessments.'}
+              </p>
+            </div>
+            <div className="flex items-center justify-between border-t border-slate-100 pt-3 text-sm dark:border-slate-800">
+              <span className="text-slate-500 dark:text-slate-400">Series Access Fee</span>
+              <span className="text-base font-bold text-indigo-600 dark:text-indigo-400">
+                {formatCoins(effectivePrice)}
+              </span>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -297,13 +318,26 @@ export function ExamSeriesDetailPage() {
             Open any exam below to inspect marking rules and begin your single attempt.
           </p>
         </div>
-        <div className="w-full sm:w-72">
-          <Input
-            placeholder="Search exams inside series..."
-            value={examSearch}
-            onChange={(e) => setExamSearch(e.target.value)}
-            leftIcon={<Search className="h-4 w-4" />}
-          />
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <div className="w-full sm:w-44">
+            <Select
+              aria-label="Sort exams by creation date"
+              value={sortOrder}
+              onChange={(e) => setSortOrder(e.target.value as 'newest' | 'oldest')}
+              options={[
+                { label: 'Newest First', value: 'newest' },
+                { label: 'Oldest First', value: 'oldest' },
+              ]}
+            />
+          </div>
+          <div className="w-full sm:w-64">
+            <Input
+              placeholder="Search exams inside series..."
+              value={examSearch}
+              onChange={(e) => setExamSearch(e.target.value)}
+              leftIcon={<Search className="h-4 w-4" />}
+            />
+          </div>
         </div>
       </div>
 
@@ -325,36 +359,54 @@ export function ExamSeriesDetailPage() {
           }
         />
       ) : (
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {filteredExams.map((exam) => {
+        <div className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900">
+          {filteredExams.map((exam, idx) => {
             const attemptStatus = attemptByExamId.get(exam.examId);
             const hasUsedAttempt = attemptStatus !== undefined && attemptStatus !== AttemptStatus.InProgress;
+            const schedule = getExamScheduleState(exam.scheduledStartTime, exam.scheduledEndTime);
             return (
-              <Card key={exam.examId} className="flex flex-col justify-between overflow-hidden">
-                <div className="h-36 w-full overflow-hidden bg-slate-100 dark:bg-slate-800">
-                  <ThumbnailImage src={exam.thumbnailUrl} alt={exam.title} kind="exam" />
-                </div>
-                <CardBody className="flex flex-1 flex-col justify-between">
-                  <div>
-                    <div className="flex flex-wrap items-center justify-between gap-2">
+              <div
+                key={exam.examId}
+                className="flex flex-col gap-4 p-4 transition-colors hover:bg-slate-50/70 sm:flex-row sm:items-center sm:justify-between dark:hover:bg-slate-800/40"
+              >
+                <div className="flex min-w-0 flex-1 flex-col gap-3 sm:flex-row sm:items-center">
+                  <div className="aspect-video w-full shrink-0 overflow-hidden rounded-xl bg-slate-100 sm:w-44 dark:bg-slate-800">
+                    <ThumbnailImage src={exam.thumbnailUrl} alt={exam.title} kind="exam" />
+                  </div>
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-mono text-xs font-semibold text-slate-400">
+                        #{idx + 1}
+                      </span>
                       <Badge variant="neutral">{exam.examId}</Badge>
-                      <div className="flex items-center gap-1.5">
-                        {hasUsedAttempt && <Badge variant="info">Attempt Used</Badge>}
-                        {attemptStatus === AttemptStatus.InProgress && (
-                          <Badge variant="warning">In Progress</Badge>
-                        )}
-                        {statusBadge(exam.status)}
-                      </div>
+                      {statusBadge(exam.status)}
+                      {hasUsedAttempt && <Badge variant="info">Attempt Used</Badge>}
+                      {attemptStatus === AttemptStatus.InProgress && (
+                        <Badge variant="warning">In Progress</Badge>
+                      )}
+                      {exam.settings?.requireProctoring && (
+                        <Badge variant="warning">
+                          <Shield className="h-3 w-3" /> Proctored
+                        </Badge>
+                      )}
+                      {schedule.isBeforeStart && exam.scheduledStartTime && (
+                        <Badge variant="warning">
+                          <Lock className="h-3 w-3" /> Opens {formatDate(exam.scheduledStartTime, true)}
+                        </Badge>
+                      )}
+                      {!schedule.isBeforeStart && schedule.isAfterEnd && (
+                        <Badge variant="info">Schedule Ended · Open to Attempt</Badge>
+                      )}
                     </div>
 
-                    <h3 className="mt-3 line-clamp-2 text-lg font-bold text-slate-900 dark:text-white">
+                    <h3 className="text-base font-bold text-slate-900 dark:text-white">
                       {exam.title}
                     </h3>
-                    <p className="mt-1.5 line-clamp-2 text-sm text-slate-600 dark:text-slate-400">
+                    <p className="line-clamp-1 text-sm text-slate-600 dark:text-slate-400">
                       {exam.description || 'Timed assessment inside this exam series.'}
                     </p>
 
-                    <div className="mt-4 flex flex-wrap gap-3 text-xs text-slate-500 dark:text-slate-400">
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
                       <span className="inline-flex items-center gap-1">
                         <Clock className="h-3.5 w-3.5" />
                         {exam.durationMinutes}m
@@ -363,61 +415,66 @@ export function ExamSeriesDetailPage() {
                       <span>
                         Pass: {exam.passingMarks}/{exam.totalMarks}
                       </span>
-                      {exam.settings?.requireProctoring && (
-                        <span className="inline-flex items-center gap-1 font-medium text-amber-600">
-                          <Shield className="h-3.5 w-3.5" />
-                          Proctored
-                        </span>
+                      <span>
+                        {exam.scheduledStartTime
+                          ? `Starts: ${formatDate(exam.scheduledStartTime, true)}`
+                          : 'Flexible start'}
+                      </span>
+                      {exam.scheduledEndTime && (
+                        <span>End window: {formatDate(exam.scheduledEndTime, true)}</span>
                       )}
                     </div>
                   </div>
+                </div>
 
-                  <div className="mt-5 flex items-center justify-between gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
-                    <span className="text-xs text-slate-400">
-                      {exam.scheduledStartTime ? formatDate(exam.scheduledStartTime) : 'Flexible schedule'}
-                    </span>
-                    <div className="flex items-center gap-1.5">
-                      {canManageSeries && (
-                        <Button
-                          size="xs"
-                          variant="ghost"
-                          aria-label="Remove exam from series"
-                          onClick={() => removeExamMutation.mutate(exam.examId)}
-                        >
-                          <Trash2 className="h-3.5 w-3.5 text-rose-500" />
-                        </Button>
-                      )}
-                      {!isAuthenticated ? (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() =>
-                            navigate(`/login?from=${encodeURIComponent(`/exams/series/${series.seriesId}`)}`)
-                          }
-                          leftIcon={<Lock className="h-3.5 w-3.5" />}
-                        >
-                          Sign In
-                        </Button>
-                      ) : !isOwned ? (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => setBuyConfirmOpen(true)}
-                          leftIcon={<Lock className="h-3.5 w-3.5" />}
-                        >
-                          Enroll Series
-                        </Button>
-                      ) : (
-                        <Link to={`/exams/${exam.examId}`}>
-                          <Button size="sm">
-                            {hasUsedAttempt ? 'View Status' : attemptStatus === AttemptStatus.InProgress ? 'Resume Exam' : 'Open Exam'}
-                          </Button>
-                        </Link>
-                      )}
-                    </div>
-                  </div>
-                </CardBody>
-              </Card>
+                <div className="flex shrink-0 items-center justify-end gap-2">
+                  {canManageSeries && (
+                    <Button
+                      size="xs"
+                      variant="ghost"
+                      aria-label="Remove exam from series"
+                      onClick={() => removeExamMutation.mutate(exam.examId)}
+                    >
+                      <Trash2 className="h-3.5 w-3.5 text-rose-500" />
+                    </Button>
+                  )}
+                  {!isAuthenticated ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() =>
+                        navigate(`/login?from=${encodeURIComponent(`/exams/series/${series.seriesId}`)}`)
+                      }
+                      leftIcon={<Lock className="h-3.5 w-3.5" />}
+                    >
+                      Sign In
+                    </Button>
+                  ) : !isOwned ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setBuyConfirmOpen(true)}
+                      leftIcon={<Lock className="h-3.5 w-3.5" />}
+                    >
+                      Enroll Series
+                    </Button>
+                  ) : schedule.isBeforeStart && !staff ? (
+                    <Button size="sm" variant="outline" disabled leftIcon={<Lock className="h-3.5 w-3.5" />}>
+                      Locked Until Start
+                    </Button>
+                  ) : (
+                    <Link to={`/exams/${exam.examId}`}>
+                      <Button size="sm">
+                        {hasUsedAttempt
+                          ? 'View Status'
+                          : attemptStatus === AttemptStatus.InProgress
+                            ? 'Resume Exam'
+                            : 'Open Exam'}
+                      </Button>
+                    </Link>
+                  )}
+                </div>
+              </div>
             );
           })}
         </div>

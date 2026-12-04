@@ -32,7 +32,8 @@ import { walletApi } from '@/api/wallet.api';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 import { queryKeys } from '@/lib/queryClient';
-import { extractApiError, formatCoins, formatDurationSeconds, isAdminRole, isStaffRole } from '@/lib/utils';
+import { extractApiError, formatCoins, formatDate, formatDurationSeconds, isAdminRole, isStaffRole } from '@/lib/utils';
+import { getExamScheduleState } from '@/lib/examDisplayIds';
 import {
   createCurriculumItemSchema,
   createSectionSchema,
@@ -443,7 +444,7 @@ export function CourseDetailPage() {
         }
       />
 
-      <div className="h-48 overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 shadow-xs sm:h-56 dark:border-slate-800 dark:bg-slate-900">
+      <div className="mx-auto w-full max-w-3xl overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 shadow-xs aspect-video dark:border-slate-800 dark:bg-slate-900">
         <ThumbnailImage src={course.thumbnailUrl} alt={course.title} kind="course" />
       </div>
 
@@ -641,19 +642,27 @@ export function CourseDetailPage() {
                 />
               ) : (
                 <div className="divide-y divide-slate-100 rounded-xl border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
-                  {linkedExams.map((ex) => (
+                  {linkedExams.map((ex) => {
+                    const schedule = getExamScheduleState(ex.scheduledStartTime, ex.scheduledEndTime);
+                    return (
                     <div
                       key={ex.examId}
                       className="flex flex-wrap items-center justify-between gap-3 p-4"
                     >
                       <div className="flex min-w-0 items-center gap-3">
-                        <div className="h-12 w-16 shrink-0 overflow-hidden rounded-lg bg-slate-100 dark:bg-slate-800">
+                        <div className="aspect-video w-32 shrink-0 overflow-hidden rounded-lg bg-slate-100 dark:bg-slate-800">
                           <ThumbnailImage src={ex.thumbnailUrl} alt={ex.title} kind="exam" />
                         </div>
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-1.5">
                             <Badge variant="neutral">{ex.examId}</Badge>
                             {ex.settings?.requireProctoring && <Badge variant="warning">Proctored</Badge>}
+                            {schedule.isBeforeStart && ex.scheduledStartTime && (
+                              <Badge variant="warning">Opens {formatDate(ex.scheduledStartTime, true)}</Badge>
+                            )}
+                            {!schedule.isBeforeStart && schedule.isAfterEnd && (
+                              <Badge variant="info">Schedule Ended · Still Open</Badge>
+                            )}
                           </div>
                           <p className="mt-1 truncate text-sm font-bold text-slate-900 dark:text-white">
                             {ex.title}
@@ -700,6 +709,10 @@ export function CourseDetailPage() {
                           >
                             Enroll to Unlock
                           </Button>
+                        ) : schedule.isBeforeStart && !staff ? (
+                          <Button size="sm" variant="outline" disabled leftIcon={<Lock className="h-3.5 w-3.5" />}>
+                            Scheduled (Locked)
+                          </Button>
                         ) : (
                           <Link to={`/exams/${ex.examId}`}>
                             <Button size="sm">Open Exam</Button>
@@ -707,7 +720,8 @@ export function CourseDetailPage() {
                         )}
                       </div>
                     </div>
-                  ))}
+                  );
+                  })}
                 </div>
               )}
             </CardBody>

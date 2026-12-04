@@ -412,7 +412,7 @@ export function ExamsPage() {
                 >
                   <Link
                     to={`/exams/series/${series.seriesId}`}
-                    className="block h-36 w-full overflow-hidden bg-slate-100 dark:bg-slate-800"
+                    className="block aspect-video w-full overflow-hidden bg-slate-100 dark:bg-slate-800"
                   >
                     <ThumbnailImage src={series.thumbnailUrl} alt={series.title} kind="series" />
                   </Link>
@@ -557,7 +557,7 @@ export function ExamsPage() {
               key={exam.examId}
               className="flex flex-col justify-between overflow-hidden transition-all hover:border-indigo-300 dark:hover:border-indigo-700"
             >
-              <div className="h-36 w-full overflow-hidden bg-slate-100 dark:bg-slate-800">
+              <div className="aspect-video w-full overflow-hidden bg-slate-100 dark:bg-slate-800">
                 <ThumbnailImage src={exam.thumbnailUrl} alt={exam.title} kind="exam" />
               </div>
               <CardBody className="flex flex-1 flex-col justify-between">

@@ -7,6 +7,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 import { queryKeys } from '@/lib/queryClient';
 import { extractApiError, formatDate, isStaffRole } from '@/lib/utils';
+import { formatQuestionDisplayId } from '@/lib/examDisplayIds';
 import { ResultStatus, type QuestionGrade } from '@/types/result.types';
 import { PageHeader } from '@/components/layouts/PageHeader';
 import { Card, CardBody, CardHeader } from '@/components/ui/Card';
@@ -227,7 +228,9 @@ export function ResultDetailPage() {
           {res.breakdown.length === 0 ? (
             <p className="p-5 text-sm text-slate-500">No question grade breakdown stored.</p>
           ) : (
-            res.breakdown.map((q) => (
+            res.breakdown.map((q, idx) => {
+              const displayQId = q.displayQuestionId || formatQuestionDisplayId(res.examId, idx + 1);
+              return (
               <div
                 key={q.questionId}
                 className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 text-sm"
@@ -235,7 +238,7 @@ export function ResultDetailPage() {
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="font-mono font-semibold text-slate-900 dark:text-white">
-                      Question {q.questionId}
+                      Question #{displayQId}
                     </p>
                     {q.sectionTitle && <Badge variant="neutral">{q.sectionTitle}</Badge>}
                   </div>
@@ -258,7 +261,7 @@ export function ResultDetailPage() {
                       size="xs"
                       variant="outline"
                       onClick={() => {
-                        setGradingTarget(q);
+                        setGradingTarget({ ...q, displayQuestionId: displayQId });
                         setScoreInput(q.score);
                         setOverrideReason('');
                       }}
@@ -269,7 +272,8 @@ export function ResultDetailPage() {
                   )}
                 </div>
               </div>
-            ))
+            );
+            })
           )}
         </CardBody>
       </Card>
@@ -277,7 +281,7 @@ export function ResultDetailPage() {
       <Modal
         open={Boolean(gradingTarget)}
         onClose={() => setGradingTarget(null)}
-        title={`Grade Question ${gradingTarget?.questionId ?? ''}`}
+        title={`Grade Question #${gradingTarget?.displayQuestionId || gradingTarget?.questionId || ''}`}
         size="sm"
         footer={
           <>

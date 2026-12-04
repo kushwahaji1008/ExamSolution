@@ -23,6 +23,7 @@ import { questionsApi } from '@/api/questions.api';
 import { useToast } from '@/context/ToastContext';
 import { queryKeys } from '@/lib/queryClient';
 import { extractApiError } from '@/lib/utils';
+import { formatQuestionDisplayId } from '@/lib/examDisplayIds';
 import { createExamSchema, type CreateExamFormValues } from '@/schemas/exam.schemas';
 import {
   ExamStatus,
@@ -253,6 +254,33 @@ export function ExamBuilderPage() {
     () => Array.from(new Set([...selectedQuestionIds, ...sections.flatMap((s) => s.questionIds)])),
     [selectedQuestionIds, sections],
   );
+
+  const displayQuestionIdMap = useMemo(() => {
+    const map = new Map<string, string>();
+    const seen = new Set<string>();
+    let seq = 0;
+    const examPrefixId = examId || examQuery.data?.examId || 'EXM-000000';
+
+    sections.forEach((sec) => {
+      sec.questionIds.forEach((id) => {
+        if (id && !seen.has(id)) {
+          seen.add(id);
+          seq += 1;
+          map.set(id, questionMap.get(id)?.displayQuestionId || formatQuestionDisplayId(examPrefixId, seq));
+        }
+      });
+    });
+
+    selectedQuestionIds.forEach((id) => {
+      if (id && !seen.has(id)) {
+        seen.add(id);
+        seq += 1;
+        map.set(id, questionMap.get(id)?.displayQuestionId || formatQuestionDisplayId(examPrefixId, seq));
+      }
+    });
+
+    return map;
+  }, [sections, selectedQuestionIds, examId, examQuery.data?.examId, questionMap]);
 
   const watchedDefaultMarks = Number(watch('defaultMarksPerQuestion')) || 1;
   const watchedDefaultNeg = Number(watch('defaultNegativeMarksPerQuestion')) || 0;
@@ -945,6 +973,10 @@ export function ExamBuilderPage() {
                           <div className="divide-y divide-slate-100 dark:divide-slate-800">
                             {sec.questionIds.map((qId, qIdx) => {
                               const q = questionMap.get(qId);
+                              const displayQId =
+                                q?.displayQuestionId ||
+                                displayQuestionIdMap.get(qId) ||
+                                formatQuestionDisplayId(examId || 'EXM-000000', qIdx + 1);
                               return (
                                 <div
                                   key={qId}
@@ -953,10 +985,10 @@ export function ExamBuilderPage() {
                                   <div className="min-w-0 flex-1">
                                     <div className="flex flex-wrap items-center gap-1.5">
                                       <span className="font-mono font-semibold text-indigo-600">
-                                        {qIdx + 1}.
+                                        Q{qIdx + 1} · #{displayQId}
                                       </span>
                                       <span className="truncate font-medium text-slate-900 dark:text-white">
-                                        {q ? q.questionText : qId}
+                                        {q ? q.questionText : `Question #${displayQId}`}
                                       </span>
                                       {q?.isExamExclusive && (
                                         <Badge variant="info">
@@ -1005,6 +1037,10 @@ export function ExamBuilderPage() {
                   </p>
                   {selectedQuestionIds.map((qId, idx) => {
                     const q = questionMap.get(qId);
+                    const displayQId =
+                      q?.displayQuestionId ||
+                      displayQuestionIdMap.get(qId) ||
+                      formatQuestionDisplayId(examId || 'EXM-000000', idx + 1);
                     return (
                       <div
                         key={qId}
@@ -1012,10 +1048,10 @@ export function ExamBuilderPage() {
                       >
                         <div className="min-w-0">
                           <span className="mr-2 font-mono text-xs font-semibold text-indigo-600">
-                            #{idx + 1}
+                            #{displayQId}
                           </span>
                           <span className="font-medium text-slate-900 dark:text-white">
-                            {q ? q.questionText : qId}
+                            {q ? q.questionText : `Question #${displayQId}`}
                           </span>
                           {q && (q.categoryId || q.subjectId || q.topicId) && (
                             <span className="ml-2 text-xs text-slate-400">

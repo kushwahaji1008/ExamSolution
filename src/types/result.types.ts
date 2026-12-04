@@ -8,6 +8,7 @@ export enum ResultStatus {
 
 export interface QuestionGrade {
   questionId: string;
+  displayQuestionId?: string;
   sectionId?: string;
   sectionTitle?: string;
   sectionOrderIndex?: number;

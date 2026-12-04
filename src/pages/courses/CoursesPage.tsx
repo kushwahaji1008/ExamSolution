@@ -244,7 +244,7 @@ export function CoursesPage() {
 
             return (
               <Card key={course.courseId} className="flex flex-col justify-between overflow-hidden transition-all hover:border-indigo-300 dark:hover:border-indigo-700">
-                <div className="h-36 w-full overflow-hidden bg-slate-100 dark:bg-slate-800">
+                <div className="aspect-video w-full overflow-hidden bg-slate-100 dark:bg-slate-800">
                   <ThumbnailImage src={course.thumbnailUrl} alt={course.title} kind="course" />
                 </div>
                 <CardBody className="flex flex-1 flex-col justify-between">
