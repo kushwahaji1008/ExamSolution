@@ -101,3 +101,81 @@ export interface Enrollment {
   enrolledAt: string;
   validUntil?: string | null;
 }
+
+export interface PracticeSubjectInfo {
+  id: string;
+  name: string;
+  categoryId: string;
+  questionCount: number;
+}
+
+export interface PracticeTopicInfo {
+  id: string;
+  name: string;
+  subjectId: string;
+  questionCount: number;
+}
+
+export interface PracticeBankCatalog {
+  totalAvailableQuestions: number;
+  subjects: PracticeSubjectInfo[];
+  topics: PracticeTopicInfo[];
+}
+
+export interface CoursePracticeOptionItem {
+  id: string;
+  optionNo: number;
+  text: string;
+}
+
+export interface CoursePracticeQuestionItem {
+  questionId: string;
+  questionNo: number;
+  questionText: string;
+  type: string;
+  options: CoursePracticeOptionItem[];
+  codeSnippet?: string | null;
+  imageUrl?: string | null;
+  selectedOption?: string | null;
+  selectedOptions: string[];
+  textAnswer?: string | null;
+  isCorrect: boolean;
+  correctAnswer?: string | null;
+  correctOptions: string[];
+  explanation?: string | null;
+}
+
+export interface CoursePracticeSession {
+  id: string;
+  sessionId: string;
+  courseId: string;
+  subjectId?: string | null;
+  subjectName: string;
+  topicId?: string | null;
+  topicName: string;
+  difficultyId?: string | null;
+  status: string;
+  totalQuestions: number;
+  score: number;
+  maxScore: number;
+  percentage: number;
+  startedAtUtc: string;
+  submittedAtUtc?: string | null;
+  items: CoursePracticeQuestionItem[];
+}
+
+export interface CoursePracticeHistoryItem {
+  id: string;
+  sessionId: string;
+  courseId: string;
+  subjectName: string;
+  topicName: string;
+  difficultyId: string;
+  status: string;
+  totalQuestions: number;
+  score: number;
+  maxScore: number;
+  percentage: number;
+  startedAtUtc: string;
+  submittedAtUtc?: string | null;
+}

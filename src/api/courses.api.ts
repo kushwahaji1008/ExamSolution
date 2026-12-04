@@ -1,12 +1,15 @@
 import { apiClient } from '@/lib/apiClient';
 import type {
   Course,
+  CoursePracticeHistoryItem,
+  CoursePracticeSession,
   CourseSection,
   CreateCourseRequest,
   CreateCurriculumItemRequest,
   CreateSectionRequest,
   CurriculumItem,
   MediaAccessResponse,
+  PracticeBankCatalog,
 } from '@/types/course.types';
 import type { MessageResponse } from '@/types/common.types';
 
@@ -133,6 +136,54 @@ export const coursesApi = {
   removeInstructor: async (courseId: string, instructorId: string): Promise<MessageResponse> => {
     const { data } = await apiClient.delete<MessageResponse>(
       `/api/v1/courses/${courseId}/instructors/${instructorId}`,
+    );
+    return data;
+  },
+
+  // Practice Tests (Topic / Subject Auto-Generated)
+  getPracticeCatalog: async (courseId: string): Promise<PracticeBankCatalog> => {
+    const { data } = await apiClient.get<PracticeBankCatalog>(`/api/v1/courses/${courseId}/practice/catalog`);
+    return data;
+  },
+
+  startPracticeTest: async (
+    courseId: string,
+    payload: { subjectId?: string; topicId?: string; difficultyId?: string; questionCount?: number },
+  ): Promise<{ message: string; session: CoursePracticeSession }> => {
+    const { data } = await apiClient.post<{ message: string; session: CoursePracticeSession }>(
+      `/api/v1/courses/${courseId}/practice/start`,
+      payload,
+    );
+    return data;
+  },
+
+  getPracticeSession: async (courseId: string, sessionId: string): Promise<CoursePracticeSession> => {
+    const { data } = await apiClient.get<CoursePracticeSession>(
+      `/api/v1/courses/${courseId}/practice/${sessionId}`,
+    );
+    return data;
+  },
+
+  submitPracticeTest: async (
+    courseId: string,
+    sessionId: string,
+    answers: Array<{
+      questionId: string;
+      selectedOption?: string | null;
+      selectedOptions?: string[];
+      textAnswer?: string | null;
+    }>,
+  ): Promise<{ message: string; session: CoursePracticeSession }> => {
+    const { data } = await apiClient.post<{ message: string; session: CoursePracticeSession }>(
+      `/api/v1/courses/${courseId}/practice/${sessionId}/submit`,
+      { answers },
+    );
+    return data;
+  },
+
+  getPracticeHistory: async (courseId: string): Promise<CoursePracticeHistoryItem[]> => {
+    const { data } = await apiClient.get<CoursePracticeHistoryItem[]>(
+      `/api/v1/courses/${courseId}/practice/history`,
     );
     return data;
   },

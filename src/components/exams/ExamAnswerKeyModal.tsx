@@ -47,6 +47,7 @@ export function ExamAnswerKeyModal({
   const csvInputRef = useRef<HTMLInputElement>(null);
 
   const [drafts, setDrafts] = useState<Record<string, DraftAnswerEntry>>({});
+  const [compactInput, setCompactInput] = useState('');
   const [publishResults, setPublishResults] = useState(false);
   const [lastSummary, setLastSummary] = useState<ExamAnswerKeyEvaluationSummary | null>(null);
   const [downloadingTpl, setDownloadingTpl] = useState(false);
@@ -192,11 +193,78 @@ export function ExamAnswerKeyModal({
     }
   };
 
+  const applyCompactKey = () => {
+    const trimmed = compactInput.trim();
+    if (!trimmed) return;
+
+    const pairs = trimmed.split(/[\n,;]+/).map((p) => p.trim()).filter(Boolean);
+    const updatedDrafts = { ...drafts };
+    let appliedCount = 0;
+
+    for (const pair of pairs) {
+      const sepMatch = pair.match(/^([^:=-\s]+)\s*[:=-]\s*(.+)$/);
+      if (!sepMatch) continue;
+      const qTokRaw = sepMatch[1].replace(/^[#qQ]+/, '').trim();
+      const aTokRaw = sepMatch[2].trim();
+
+      const matchedRow = allQuestions.find((r, i) => {
+        const qNo = String(r.questionNo ?? i + 1);
+        const disp = r.displayQuestionId ?? formatQuestionDisplayId(examId, i + 1);
+        return qTokRaw === qNo || qTokRaw === disp || qTokRaw === r.questionId;
+      });
+      if (!matchedRow) continue;
+
+      if (matchedRow.options && matchedRow.options.length > 0) {
+        const optTokens = aTokRaw.split(/[|/\s]+/).filter(Boolean);
+        const matchedOptIds: string[] = [];
+        for (const ot of optTokens) {
+          const cleanOt = ot.replace(/^[#]+/, '').trim();
+          const optIdx = matchedRow.options.findIndex((o, idx) => {
+            const optNo = String(o.optionNo ?? idx + 1);
+            const dispOpt = o.displayId ?? formatOptionDisplayId(matchedRow.displayQuestionId ?? '', idx + 1);
+            return (
+              cleanOt === optNo ||
+              cleanOt === optNo.padStart(2, '0') ||
+              cleanOt.toUpperCase() === o.label.toUpperCase() ||
+              cleanOt === dispOpt ||
+              cleanOt === o.id
+            );
+          });
+          if (optIdx >= 0 && !matchedOptIds.includes(matchedRow.options[optIdx].id)) {
+            matchedOptIds.push(matchedRow.options[optIdx].id);
+          }
+        }
+        if (matchedOptIds.length > 0) {
+          updatedDrafts[matchedRow.questionId] = {
+            correctOptions: matchedOptIds,
+            correctAnswer: matchedOptIds.length === 1 ? matchedOptIds[0] : '',
+          };
+          appliedCount++;
+        }
+      } else {
+        updatedDrafts[matchedRow.questionId] = {
+          correctOptions: [],
+          correctAnswer: aTokRaw,
+        };
+        appliedCount++;
+      }
+    }
+
+    if (appliedCount === 0) {
+      toast.warning('No compact pairs matched', 'Use format like "1:2, 2:1, 3:1|3" (QuestionNo:OptionNo).');
+      return;
+    }
+
+    setDrafts(updatedDrafts);
+    toast.success('Compact key applied', `Matched ${appliedCount} question(s). Click Save Key to evaluate.`);
+  };
+
   const renderQuestionRow = (row: AnswerKeyQuestionRow, index: number) => {
     const draft = drafts[row.questionId] ?? { correctOptions: [], correctAnswer: '' };
     const isMulti = row.type.toLowerCase().includes('multiple');
     const hasChoices = row.options && row.options.length > 0;
     const displayQId = row.displayQuestionId ?? formatQuestionDisplayId(examId, index + 1);
+    const qNumber = row.questionNo ?? index + 1;
 
     return (
       <div
@@ -206,7 +274,7 @@ export function ExamAnswerKeyModal({
         <div className="flex flex-wrap items-start justify-between gap-2">
           <p className="text-sm font-medium text-slate-900 dark:text-white">
             <span className="mr-1.5 font-mono text-xs font-bold text-indigo-600 dark:text-indigo-400">
-              Q{index + 1} (#{displayQId}).
+              Q{qNumber} (#{displayQId}).
             </span>
             {row.questionText}
           </p>
@@ -224,7 +292,8 @@ export function ExamAnswerKeyModal({
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {row.options.map((opt, optIdx) => {
               const selected = draft.correctOptions.includes(opt.id);
-              const displayOptId = opt.displayId ?? formatOptionDisplayId(displayQId, optIdx + 1);
+              const optNo = opt.optionNo ?? optIdx + 1;
+              const displayOptId = opt.displayId ?? formatOptionDisplayId(displayQId, optNo);
               return (
                 <button
                   key={opt.id}
@@ -237,9 +306,11 @@ export function ExamAnswerKeyModal({
                   }
                 >
                   <span className="min-w-0">
-                    <span className="mr-1.5 font-mono font-bold">{opt.label}.</span>
-                    <span className="mr-1.5 rounded bg-slate-100 px-1 py-0.5 font-mono text-[10px] text-slate-500 dark:bg-slate-800 dark:text-slate-400">
-                      {displayOptId}
+                    <span className="mr-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded bg-indigo-50 px-1 font-mono text-[11px] font-bold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
+                      {optNo}
+                    </span>
+                    <span className="mr-1.5 font-mono font-semibold text-slate-400">
+                      ({displayOptId})
                     </span>
                     {opt.text}
                   </span>
@@ -315,10 +386,10 @@ export function ExamAnswerKeyModal({
             <FileSpreadsheet className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600 dark:text-indigo-400" />
             <div className="text-xs">
               <p className="font-semibold text-slate-900 dark:text-white">
-                Optional Bulk CSV Answer Key Upload
+                Compact CSV Answer Key Upload
               </p>
               <p className="text-slate-600 dark:text-slate-300">
-                Download the pre-filled CSV template for this exam, enter <code className="font-mono">A..F</code> / exact text / <code className="font-mono">A|C</code>, and import to auto-match all attempts.
+                Upload minimal <code className="font-mono">QuestionNo,OptionNo</code> (e.g. <code className="font-mono">1,2</code>) or the full CSV template using question numbers (<code className="font-mono">1..N</code>), option numbers (<code className="font-mono">1..4</code> / <code className="font-mono">1|3</code>), or 9/11-digit IDs.
               </p>
             </div>
           </div>
@@ -355,6 +426,21 @@ export function ExamAnswerKeyModal({
               Import CSV Answer Key
             </Button>
           </div>
+        </div>
+
+        {/* Fast Compact Text Entry */}
+        <div className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3 sm:flex-row sm:items-end dark:border-slate-800 dark:bg-slate-800/40">
+          <div className="flex-1">
+            <Input
+              label="Quick Compact Key Entry (QuestionNo:OptionNo)"
+              placeholder="e.g. 1:2, 2:1, 3:1|3, 4:2  (or 708692001:70869200102)"
+              value={compactInput}
+              onChange={(e) => setCompactInput(e.target.value)}
+            />
+          </div>
+          <Button type="button" size="sm" variant="outline" onClick={applyCompactKey}>
+            Apply Compact Key
+          </Button>
         </div>
 
         {lastSummary && (

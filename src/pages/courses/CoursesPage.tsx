@@ -237,7 +237,7 @@ export function CoursesPage() {
           }
         />
       ) : (
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
           {filteredCourses.map((course) => {
             const isEnrolled = enrolledCourseIds.has(course.courseId);
             const totalItems = course.sections.reduce((sum, s) => sum + s.items.length, 0);
@@ -268,7 +268,7 @@ export function CoursesPage() {
                       </h2>
                     </Link>
 
-                    <p className="mt-1.5 line-clamp-3 text-sm text-slate-600 dark:text-slate-400">
+                    <p className="mt-1.5 hidden text-sm text-slate-600 sm:line-clamp-3 dark:text-slate-400">
                       {course.description || 'No description provided.'}
                     </p>
                   </div>

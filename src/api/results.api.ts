@@ -6,6 +6,8 @@ import type {
   ExamResult,
   MyRanksOverviewResponse,
   QuestionGrade,
+  StaffExamResultSummary,
+  StaffExamSubmissionsResponse,
 } from '@/types/result.types';
 
 export const resultsApi = {
@@ -126,6 +128,16 @@ export const resultsApi = {
 
   getMyRanks: async (): Promise<MyRanksOverviewResponse> => {
     const { data } = await apiClient.get<MyRanksOverviewResponse>('/api/v1/queries/my-ranks');
+    return data;
+  },
+
+  getStaffExamsSummary: async (): Promise<StaffExamResultSummary[]> => {
+    const { data } = await apiClient.get<StaffExamResultSummary[]>('/api/v1/queries/staff-exams-summary');
+    return data;
+  },
+
+  getExamSubmissions: async (examId: string): Promise<StaffExamSubmissionsResponse> => {
+    const { data } = await apiClient.get<StaffExamSubmissionsResponse>(`/api/v1/queries/exams/${examId}/submissions`);
     return data;
   },
 

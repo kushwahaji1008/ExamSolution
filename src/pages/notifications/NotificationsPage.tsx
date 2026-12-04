@@ -149,14 +149,16 @@ export function NotificationsPage() {
         description="Real-time alerts, announcements, and delivery preferences."
         actions={
           <>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setComposeOpen(true)}
-              leftIcon={<Send className="h-4 w-4" />}
-            >
-              {staff ? 'Send / Broadcast' : 'Send Test Alert'}
-            </Button>
+            {staff && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setComposeOpen(true)}
+                leftIcon={<Send className="h-4 w-4" />}
+              >
+                Send / Broadcast
+              </Button>
+            )}
             {tab !== 'preferences' && notifications.length > 0 && (
               <>
                 <Button
@@ -216,8 +218,8 @@ export function NotificationsPage() {
                   key={n.id}
                   className={
                     n.isRead
-                      ? 'flex items-start justify-between gap-4 px-5 py-4'
-                      : 'flex items-start justify-between gap-4 bg-indigo-50/40 px-5 py-4 dark:bg-indigo-950/20'
+                      ? 'flex items-start justify-between gap-2.5 px-3.5 py-3 sm:gap-4 sm:px-5 sm:py-4'
+                      : 'flex items-start justify-between gap-2.5 bg-indigo-50/40 px-3.5 py-3 sm:gap-4 sm:px-5 sm:py-4 dark:bg-indigo-950/20'
                   }
                 >
                   <div className="min-w-0 flex-1">
@@ -325,26 +327,27 @@ export function NotificationsPage() {
         </Card>
       )}
 
-      <Modal
-        open={composeOpen}
-        onClose={() => setComposeOpen(false)}
-        title="Send Notification"
-        footer={
-          <>
-            <Button variant="outline" onClick={() => setComposeOpen(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" form="send-notif-form" isLoading={sendMutation.isPending}>
-              Send
-            </Button>
-          </>
-        }
-      >
-        <form
-          id="send-notif-form"
-          onSubmit={composeForm.handleSubmit((vals) => sendMutation.mutate(vals))}
-          className="space-y-4"
+      {staff && (
+        <Modal
+          open={composeOpen}
+          onClose={() => setComposeOpen(false)}
+          title="Send Notification"
+          footer={
+            <>
+              <Button variant="outline" onClick={() => setComposeOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" form="send-notif-form" isLoading={sendMutation.isPending}>
+                Send
+              </Button>
+            </>
+          }
         >
+          <form
+            id="send-notif-form"
+            onSubmit={composeForm.handleSubmit((vals) => sendMutation.mutate(vals))}
+            className="space-y-4"
+          >
           {staff && (
             <Select
               label="Target Audience"
@@ -405,7 +408,8 @@ export function NotificationsPage() {
             />
           </div>
         </form>
-      </Modal>
+        </Modal>
+      )}
     </div>
   );
 }

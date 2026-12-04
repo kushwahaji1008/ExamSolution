@@ -396,7 +396,7 @@ export function ExamsPage() {
             }
           />
         ) : (
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
             {visibleSeries.map((series) => {
               const effectivePrice =
                 series.discountPrice > 0 && series.discountPrice < series.price
@@ -445,7 +445,7 @@ export function ExamsPage() {
                         </h3>
                       </Link>
 
-                      <p className="mt-1.5 line-clamp-2 text-sm text-slate-600 dark:text-slate-400">
+                      <p className="mt-1.5 hidden text-sm text-slate-600 sm:line-clamp-2 dark:text-slate-400">
                         {series.description || 'Structured multi-exam assessment track.'}
                       </p>
 
@@ -573,7 +573,7 @@ export function ExamsPage() {
                     </h3>
                   </Link>
 
-                  <p className="mt-1.5 line-clamp-2 text-sm text-slate-600 dark:text-slate-400">
+                  <p className="mt-1.5 hidden text-sm text-slate-600 sm:line-clamp-2 dark:text-slate-400">
                     {exam.description || 'Assessment ready for Course or Exam Series linking.'}
                   </p>
 

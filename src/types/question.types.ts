@@ -43,6 +43,9 @@ export interface QuestionDto {
   topicId?: string | null;
   imageUrl?: string | null;
   codeSnippet?: string | null;
+  correctAnswer?: string | null;
+  correctOptions?: string[];
+  explanation?: string | null;
   status: QuestionStatus;
   version: number;
   isExamExclusive?: boolean;
@@ -71,6 +74,9 @@ export interface CreateQuestionRequest {
   topicId?: string | null;
   imageUrl?: string | null;
   codeSnippet?: string | null;
+  correctAnswer?: string | null;
+  correctOptions?: string[];
+  explanation?: string | null;
 }
 
 export interface Category {

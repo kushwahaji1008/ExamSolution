@@ -162,3 +162,62 @@ export interface MyRanksOverviewResponse {
   releasedExams: ReleasedExamSummary[];
   awaitingReleaseCount: number;
 }
+
+export interface StaffExamResultSummary {
+  examId: string;
+  title: string;
+  courseId: string;
+  thumbnailUrl?: string;
+  status: string;
+  createdBy: string;
+  createdAt: string;
+  scheduledStartTime?: string | null;
+  hasAnswerKey: boolean;
+  answerKeyCount: number;
+  totalQuestions: number;
+  totalMarks: number;
+  passingMarks: number;
+  totalAttempts: number;
+  completedAttempts: number;
+  inProgressAttempts: number;
+  evaluatedCount: number;
+  awaitingEvaluationCount: number;
+  publishedCount: number;
+  passedCount: number;
+  averagePercentage: number;
+  highestScore: number;
+  latestAttemptAt?: string | null;
+}
+
+export interface StaffExamStudentSubmission {
+  attemptId: string;
+  examId: string;
+  userId: string;
+  studentName: string;
+  studentEmail: string;
+  profilePicture?: string;
+  attemptStatus: string;
+  attemptStartedAt: string;
+  attemptSubmittedAt?: string | null;
+  timeSpentMinutes: number;
+  totalQuestions: number;
+  answeredCount: number;
+  resultId?: string | null;
+  resultStatus?: ResultStatus | null;
+  isAwaitingAnswerKey: boolean;
+  totalScore?: number | null;
+  maxScore?: number | null;
+  passingScore?: number | null;
+  percentage?: number | null;
+  isPassed?: boolean | null;
+  rank?: number | null;
+  calculatedAt?: string | null;
+  publishedAt?: string | null;
+  certificateId?: string | null;
+  certificateVerificationCode?: string | null;
+}
+
+export interface StaffExamSubmissionsResponse {
+  exam: StaffExamResultSummary;
+  submissions: StaffExamStudentSubmission[];
+}

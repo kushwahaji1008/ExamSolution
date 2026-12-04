@@ -56,6 +56,7 @@ export interface ExamAnswerKeyItem {
 
 export interface AnswerKeyOptionItem {
   id: string;
+  optionNo?: number;
   displayId?: string;
   label: string;
   text: string;
@@ -63,6 +64,7 @@ export interface AnswerKeyOptionItem {
 
 export interface AnswerKeyQuestionRow {
   questionId: string;
+  questionNo?: number;
   displayQuestionId?: string;
   questionText: string;
   type: string;

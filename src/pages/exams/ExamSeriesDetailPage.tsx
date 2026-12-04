@@ -36,6 +36,7 @@ import { CardGridSkeleton, Skeleton } from '@/components/ui/Skeleton';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorBanner } from '@/components/ui/ErrorBanner';
 import { ThumbnailImage } from '@/components/ui/ThumbnailImage';
+import { ExpandableDescriptionBox } from '@/components/ui/ExpandableDescriptionBox';
 import { SeoHead } from '@/components/seo/SeoHead';
 
 const statusBadge = (status: ExamStatus) => {
@@ -148,6 +149,7 @@ export function ExamSeriesDetailPage() {
     staff ||
     Boolean(seriesAccessQuery.data?.hasAccess) ||
     (isAuthenticated && effectivePrice === 0);
+  const isSeriesPurchased = !staff && isAuthenticated && Boolean(seriesAccessQuery.data?.hasAccess);
 
   const attemptByExamId = useMemo(() => {
     const map = new Map<string, AttemptStatus>();
@@ -223,7 +225,6 @@ export function ExamSeriesDetailPage() {
       <PageHeader
         breadcrumbs={[{ label: 'Exam Series', to: '/exams' }, { label: series.seriesId }]}
         title={series.title}
-        description={series.description || 'Curated multi-exam preparation & assessment track.'}
         actions={
           <>
             <Link to="/exams">
@@ -265,29 +266,46 @@ export function ExamSeriesDetailPage() {
         }
       />
 
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
-        <div className="grid grid-cols-1 lg:grid-cols-12">
-          <div className="aspect-video w-full overflow-hidden bg-slate-100 lg:col-span-5 dark:bg-slate-800">
-            <ThumbnailImage src={series.thumbnailUrl} alt={series.title} kind="series" />
-          </div>
-          <div className="flex flex-col justify-between gap-4 p-5 lg:col-span-7">
-            <div className="space-y-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <Badge variant="info">
-                  <Layers className="h-3 w-3" />
-                  {series.seriesId}
-                </Badge>
-                <Badge variant={series.isPublished ? 'success' : 'warning'}>
-                  {series.isPublished ? 'Published' : 'Draft'}
-                </Badge>
-                <span className="text-xs text-slate-500 dark:text-slate-400">
-                  {exams.length} exam(s) inside this series
-                </span>
+      {isSeriesPurchased ? (
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-2.5 sm:p-3 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="aspect-video w-20 sm:w-24 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-100 dark:border-slate-800 dark:bg-slate-950">
+              <ThumbnailImage src={series.thumbnailUrl} alt={series.title} kind="series" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Badge variant="success">Enrolled Series</Badge>
+                <span className="font-mono text-xs text-slate-500">{series.seriesId}</span>
               </div>
-              <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-                {series.description || 'Structured exam series featuring curated mock tests and assessments.'}
+              <p className="mt-0.5 truncate text-xs text-slate-600 dark:text-slate-300">
+                {exams.length} exam(s) unlocked and ready to attempt
               </p>
             </div>
+          </div>
+        </div>
+      ) : (
+        <div className="mx-auto w-full max-w-3xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
+          <div className="aspect-video w-full overflow-hidden bg-slate-100 dark:bg-slate-800">
+            <ThumbnailImage src={series.thumbnailUrl} alt={series.title} kind="series" />
+          </div>
+          <div className="space-y-3 p-4 sm:p-5">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant="info">
+                <Layers className="h-3 w-3" />
+                {series.seriesId}
+              </Badge>
+              <Badge variant={series.isPublished ? 'success' : 'warning'}>
+                {series.isPublished ? 'Published' : 'Draft'}
+              </Badge>
+              <span className="text-xs text-slate-500 dark:text-slate-400">
+                {exams.length} exam(s) inside this series
+              </span>
+            </div>
+            <ExpandableDescriptionBox
+              label="Series Description"
+              text={series.description}
+              fallback="Structured exam series featuring curated mock tests and assessments."
+            />
             <div className="flex items-center justify-between border-t border-slate-100 pt-3 text-sm dark:border-slate-800">
               <span className="text-slate-500 dark:text-slate-400">Series Access Fee</span>
               <span className="text-base font-bold text-indigo-600 dark:text-indigo-400">
@@ -296,7 +314,7 @@ export function ExamSeriesDetailPage() {
             </div>
           </div>
         </div>
-      </div>
+      )}
 
       {!isOwned && isAuthenticated && !staff && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50/80 px-4 py-3 text-sm text-amber-900 dark:border-amber-800/50 dark:bg-amber-950/30 dark:text-amber-200">

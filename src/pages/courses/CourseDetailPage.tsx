@@ -57,6 +57,8 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { ProtectedMediaViewerModal } from '@/components/media/ProtectedMediaViewer';
 import { ThumbnailImage } from '@/components/ui/ThumbnailImage';
 import { ThumbnailField } from '@/components/ui/ThumbnailField';
+import { ExpandableDescriptionBox } from '@/components/ui/ExpandableDescriptionBox';
+import { CoursePracticePanel } from '@/components/courses/CoursePracticePanel';
 import { SeoHead } from '@/components/seo/SeoHead';
 
 const curriculumTypeLabels: Record<CurriculumType, string> = {
@@ -343,6 +345,7 @@ export function CourseDetailPage() {
     staff ||
     Boolean(accessQuery.data?.hasAccess) ||
     (isAuthenticated && effectiveCoursePrice === 0);
+  const isStudentPurchased = !staff && isAuthenticated && Boolean(accessQuery.data?.hasAccess);
   const sortedSections = [...course.sections].sort((a, b) => a.orderIndex - b.orderIndex);
 
   const openEditModal = () => {
@@ -389,7 +392,6 @@ export function CourseDetailPage() {
       <PageHeader
         breadcrumbs={[{ label: 'Courses', to: '/courses' }, { label: course.courseId }]}
         title={course.title}
-        description={course.description || 'Structured learning course'}
         actions={
           <>
             {!accessQuery.data?.hasAccess && !staff && (
@@ -444,9 +446,37 @@ export function CourseDetailPage() {
         }
       />
 
-      <div className="mx-auto w-full max-w-3xl overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 shadow-xs aspect-video dark:border-slate-800 dark:bg-slate-900">
-        <ThumbnailImage src={course.thumbnailUrl} alt={course.title} kind="course" />
-      </div>
+      {isStudentPurchased ? (
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-2.5 sm:p-3 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="aspect-video w-20 sm:w-24 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-100 dark:border-slate-800 dark:bg-slate-950">
+              <ThumbnailImage src={course.thumbnailUrl} alt={course.title} kind="course" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Badge variant="success">Enrolled</Badge>
+                <span className="font-mono text-xs text-slate-500">{course.courseId}</span>
+              </div>
+              <p className="mt-0.5 truncate text-xs text-slate-600 dark:text-slate-300">
+                {sortedSections.length} sections • {linkedExams.length} assessments • Topic practice enabled
+              </p>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="mx-auto w-full max-w-3xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
+          <div className="aspect-video w-full overflow-hidden bg-slate-100 dark:bg-slate-950">
+            <ThumbnailImage src={course.thumbnailUrl} alt={course.title} kind="course" />
+          </div>
+          <div className="p-3.5 sm:p-4">
+            <ExpandableDescriptionBox
+              label="Course Description"
+              text={course.description}
+              fallback="Structured learning course."
+            />
+          </div>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         {/* Curriculum Sections */}
@@ -726,6 +756,8 @@ export function CourseDetailPage() {
               )}
             </CardBody>
           </Card>
+
+          {(hasAccess || staff) && <CoursePracticePanel courseId={course.courseId} />}
         </div>
 
         {/* Metadata & Instructors */}

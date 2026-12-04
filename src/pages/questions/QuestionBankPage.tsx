@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
+  CheckCircle2,
   Database,
   Edit3,
   FolderTree,
@@ -65,6 +66,9 @@ export function QuestionBankPage() {
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [options, setOptions] = useState<QuestionOption[]>(defaultOptions);
+  const [correctOptions, setCorrectOptions] = useState<string[]>([]);
+  const [correctAnswerText, setCorrectAnswerText] = useState('');
+  const [explanationText, setExplanationText] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<QuestionDto | null>(null);
 
   const [taxonomyModalOpen, setTaxonomyModalOpen] = useState(false);
@@ -135,6 +139,9 @@ export function QuestionBankPage() {
   const openCreateModal = () => {
     setEditingId(null);
     setOptions(defaultOptions());
+    setCorrectOptions([]);
+    setCorrectAnswerText('');
+    setExplanationText('');
     reset({
       questionText: '',
       type: QuestionType.MCQ,
@@ -152,6 +159,9 @@ export function QuestionBankPage() {
       const full = await questionsApi.getById(q.id);
       setEditingId(full.id);
       setOptions(full.options.length > 0 ? full.options : defaultOptions());
+      setCorrectOptions(full.correctOptions ?? (full.correctAnswer ? [full.correctAnswer] : []));
+      setCorrectAnswerText(full.correctAnswer ?? '');
+      setExplanationText(full.explanation ?? '');
       reset({
         questionText: full.questionText,
         type: full.type,
@@ -167,9 +177,32 @@ export function QuestionBankPage() {
     }
   };
 
+  const toggleCorrectOption = (optId: string) => {
+    if (selectedType === QuestionType.MultipleCorrect) {
+      setCorrectOptions((prev) =>
+        prev.includes(optId) ? prev.filter((id) => id !== optId) : [...prev, optId],
+      );
+    } else {
+      setCorrectOptions((prev) => (prev.includes(optId) ? [] : [optId]));
+    }
+  };
+
   const saveMutation = useMutation({
     mutationFn: async (vals: CreateQuestionFormValues) => {
       const cleanedOptions = needsOptions ? options.filter((o) => o.text.trim()) : [];
+      const validOptIds = new Set(cleanedOptions.map((o) => o.id));
+      const cleanCorrectOpts = needsOptions
+        ? correctOptions.filter((id) => validOptIds.has(id))
+        : [];
+      const resolvedCorrectAns = needsOptions
+        ? cleanCorrectOpts[0] ?? null
+        : correctAnswerText.trim() || null;
+
+      const practiceFields = {
+        correctAnswer: resolvedCorrectAns,
+        correctOptions: cleanCorrectOpts,
+        explanation: explanationText.trim() || null,
+      };
 
       if (editingId) {
         return questionsApi.update(editingId, {
@@ -182,6 +215,7 @@ export function QuestionBankPage() {
           subjectId: vals.subjectId || null,
           topicId: vals.topicId || null,
           codeSnippet: vals.codeSnippet || null,
+          ...practiceFields,
         });
       }
 
@@ -194,6 +228,7 @@ export function QuestionBankPage() {
         subjectId: vals.subjectId || null,
         topicId: vals.topicId || null,
         codeSnippet: vals.codeSnippet || null,
+        ...practiceFields,
       });
     },
     onSuccess: () => {
@@ -362,11 +397,22 @@ export function QuestionBankPage() {
     {
       key: 'status',
       header: 'Status',
-      render: (q) => (
-        <Badge variant={q.status === QuestionStatus.Published ? 'success' : 'warning'}>
-          {QuestionStatus[q.status]}
-        </Badge>
-      ),
+      render: (q) => {
+        const hasPracticeKey =
+          Boolean(q.correctAnswer?.trim()) || (q.correctOptions?.length ?? 0) > 0;
+        return (
+          <div className="flex flex-wrap items-center gap-1">
+            <Badge variant={q.status === QuestionStatus.Published ? 'success' : 'warning'}>
+              {QuestionStatus[q.status]}
+            </Badge>
+            {hasPracticeKey && (
+              <Badge variant="info">
+                <CheckCircle2 className="h-3 w-3" /> Practice Key
+              </Badge>
+            )}
+          </div>
+        );
+      },
     },
     {
       key: 'actions',
@@ -663,10 +709,10 @@ export function QuestionBankPage() {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
-                    Answer Choices
+                    Answer Choices &amp; Practice Key
                   </p>
                   <p className="text-[11px] text-slate-500">
-                    Correct options, section marks &amp; negative marks are set inside the Exam (Answer Key uploaded post-exam).
+                    Click the check badge to mark correct option(s) for student Course Practice Tests. Formal Exams keep separate external Answer Keys.
                   </p>
                 </div>
                 <Button
@@ -679,11 +725,23 @@ export function QuestionBankPage() {
                   Option
                 </Button>
               </div>
-              {options.map((opt, idx) => (
+              {options.map((opt, idx) => {
+                const isCorrect = correctOptions.includes(opt.id);
+                return (
                 <div key={opt.id} className="flex items-center gap-2">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                  <button
+                    type="button"
+                    onClick={() => toggleCorrectOption(opt.id)}
+                    title={isCorrect ? 'Marked as correct for practice' : 'Mark as correct for practice'}
+                    className={
+                      isCorrect
+                        ? 'flex h-9 shrink-0 cursor-pointer items-center gap-1 rounded-xl border-2 border-emerald-600 bg-emerald-50 px-2.5 text-xs font-bold text-emerald-700 dark:border-emerald-500 dark:bg-emerald-950/50 dark:text-emerald-300'
+                        : 'flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-600 hover:border-emerald-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                    }
+                  >
                     {idx < 26 ? String.fromCharCode(65 + idx) : idx + 1}
-                  </span>
+                    {isCorrect && <CheckCircle2 className="h-3.5 w-3.5" />}
+                  </button>
                   <Input
                     placeholder={`Option ${idx + 1}`}
                     value={opt.text}
@@ -696,20 +754,40 @@ export function QuestionBankPage() {
                   {options.length > 2 && (
                     <button
                       type="button"
-                      onClick={() => setOptions((prev) => prev.filter((o) => o.id !== opt.id))}
+                      onClick={() => {
+                        setOptions((prev) => prev.filter((o) => o.id !== opt.id));
+                        setCorrectOptions((prev) => prev.filter((id) => id !== opt.id));
+                      }}
                       className="cursor-pointer p-1.5 text-slate-400 hover:text-rose-600"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
                   )}
                 </div>
-              ))}
+              );
+              })}
             </div>
           ) : (
-            <p className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-500 dark:border-slate-800 dark:bg-slate-900/50 dark:text-slate-400">
-              Marks, negative marks, and reference answers are managed per exam section &amp; during grading.
-            </p>
+            <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-900/50">
+              <Input
+                label="Practice Reference Answer (Optional)"
+                placeholder="Expected answer for Course Practice Tests (e.g. exact word/value)"
+                value={correctAnswerText}
+                onChange={(e) => setCorrectAnswerText(e.target.value)}
+              />
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                Marks, negative marks, and formal Exam Answer Keys remain configured per Exam externally.
+              </p>
+            </div>
           )}
+
+          <Textarea
+            label="Practice Explanation (Shown After Student Practice Test Submit)"
+            rows={2}
+            placeholder="Optional solution explanation shown during student practice review..."
+            value={explanationText}
+            onChange={(e) => setExplanationText(e.target.value)}
+          />
 
           {selectedType === QuestionType.CodeEvaluation && (
             <Textarea
