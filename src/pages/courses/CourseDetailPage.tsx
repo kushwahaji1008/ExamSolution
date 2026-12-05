@@ -28,9 +28,11 @@ import { coursesApi } from '@/api/courses.api';
 import { enrollmentApi } from '@/api/enrollment.api';
 import { examsApi } from '@/api/exams.api';
 import { storageApi } from '@/api/storage.api';
+import { studyApi } from '@/api/study.api';
 import { walletApi } from '@/api/wallet.api';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
+import { useStudySessionTracker } from '@/hooks/useStudySessionTracker';
 import { queryKeys } from '@/lib/queryClient';
 import { extractApiError, formatCoins, formatDate, formatDurationSeconds, isAdminRole, isStaffRole } from '@/lib/utils';
 import { getExamScheduleState } from '@/lib/examDisplayIds';
@@ -125,6 +127,35 @@ export function CourseDetailPage() {
     queryKey: queryKeys.wallet.balance,
     queryFn: walletApi.getBalance,
     enabled: isAuthenticated,
+  });
+
+  const courseProgressQuery = useQuery({
+    queryKey: ['study', 'course-progress', courseId],
+    queryFn: () => studyApi.getCourseProgress(courseId),
+    enabled: Boolean(courseId) && isAuthenticated && !staff,
+  });
+
+  const toggleItemProgressMutation = useMutation({
+    mutationFn: (item: { id: string; type: CurriculumType; completed: boolean }) =>
+      studyApi.updateCourseItemProgress(courseId, {
+        itemId: item.id,
+        contentType: CurriculumType[item.type] ?? 'Document',
+        markCompleted: !item.completed,
+        watchedSecondsDelta: 60,
+        timeZoneId: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['study', 'course-progress', courseId] });
+      queryClient.invalidateQueries({ queryKey: ['study', 'dashboard'] });
+      toast.success('Progress saved');
+    },
+    onError: (err) => toast.error('Progress update failed', extractApiError(err).message),
+  });
+
+  useStudySessionTracker({
+    enabled: Boolean(courseId) && isAuthenticated && !staff && Boolean(accessQuery.data?.hasAccess),
+    courseId,
+    contentType: 'CourseLesson',
   });
 
   const sectionForm = useForm<CreateSectionFormValues>({
@@ -484,7 +515,11 @@ export function CourseDetailPage() {
           <Card>
             <CardHeader
               title="Course Curriculum"
-              description={`${sortedSections.length} sections`}
+              description={
+                courseProgressQuery.data
+                  ? `${sortedSections.length} sections · Progress: ${courseProgressQuery.data.completedCount}/${courseProgressQuery.data.totalItems} (${courseProgressQuery.data.completionPercentage}%)`
+                  : `${sortedSections.length} sections`
+              }
               action={
                 staff && (
                   <Button size="sm" onClick={() => setAddSectionOpen(true)} leftIcon={<Plus className="h-4 w-4" />}>
@@ -593,6 +628,26 @@ export function CourseDetailPage() {
 
                                 <div className="flex items-center gap-2 shrink-0">
                                   {item.isFreePreview && <Badge variant="info">Preview</Badge>}
+                                  {hasAccess && !staff && (() => {
+                                    const completed = (courseProgressQuery.data?.completedItemIds ?? []).includes(item.id);
+                                    return (
+                                      <Button
+                                        type="button"
+                                        size="xs"
+                                        variant={completed ? 'primary' : 'ghost'}
+                                        onClick={() =>
+                                          toggleItemProgressMutation.mutate({
+                                            id: item.id,
+                                            type: item.type,
+                                            completed,
+                                          })
+                                        }
+                                        leftIcon={<CheckCircle2 className="h-3.5 w-3.5" />}
+                                      >
+                                        {completed ? 'Completed' : 'Mark Done'}
+                                      </Button>
+                                    );
+                                  })()}
                                   {unlocked && item.contentUrl ? (
                                     <Button
                                       type="button"

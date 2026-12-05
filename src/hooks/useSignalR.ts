@@ -5,7 +5,7 @@ import { createHubConnection } from '@/lib/signalr';
 export type SignalRState = 'disconnected' | 'connecting' | 'connected' | 'reconnecting' | 'error';
 
 export function useSignalR(
-  hubPath: '/hubs/notifications' | '/hubs/proctoring' | '/hubs/liveclass',
+  hubPath: '/hubs/notifications' | '/hubs/proctoring' | '/hubs/liveclass' | '/hubs/presence',
   enabled: boolean,
 ) {
   const connectionRef = useRef<signalR.HubConnection | null>(null);

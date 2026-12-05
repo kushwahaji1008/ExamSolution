@@ -43,6 +43,10 @@ const typeLabels: Record<QuestionType, string> = {
   [QuestionType.LongAnswer]: 'Long Essay',
   [QuestionType.CodeEvaluation]: 'Code Evaluation',
   [QuestionType.FillInTheBlanks]: 'Fill in the Blanks',
+  [QuestionType.MatchFollowing]: 'Match the Following',
+  [QuestionType.AssertionReason]: 'Assertion / Reason',
+  [QuestionType.Numerical]: 'Numerical',
+  [QuestionType.PassageBased]: 'Passage Based',
 };
 
 const defaultOptions = (): QuestionOption[] => [

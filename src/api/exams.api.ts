@@ -251,4 +251,112 @@ export const examsApi = {
     const { data } = await apiClient.delete<MessageResponse>(`/api/v1/exam-series/${seriesId}/exams/${examId}`);
     return data;
   },
+
+  createExamInsideSeries: async (seriesId: string, payload: CreateExamRequest): Promise<{ message: string; exam: ExamDto }> => {
+    const { data } = await apiClient.post<{ message: string; exam: ExamDto }>(
+      `/api/v1/exam-series/${encodeURIComponent(seriesId)}/exams`,
+      payload,
+    );
+    return data;
+  },
+
+  archiveSeries: async (seriesId: string): Promise<MessageResponse> => {
+    const { data } = await apiClient.post<MessageResponse>(`/api/v1/exam-series/${encodeURIComponent(seriesId)}/archive`);
+    return data;
+  },
+
+  restoreSeries: async (seriesId: string): Promise<MessageResponse> => {
+    const { data } = await apiClient.post<MessageResponse>(`/api/v1/exam-series/${encodeURIComponent(seriesId)}/restore`);
+    return data;
+  },
+
+  getSeriesMaterials: async (seriesId: string) => {
+    const { data } = await apiClient.get<{
+      hasAccess: boolean;
+      materials: Array<{
+        id: string;
+        title: string;
+        description: string;
+        type: 'Note' | 'Pdf' | 'Video' | 'StudyMaterial';
+        durationSeconds: number;
+        orderIndex: number;
+        isFreePreview: boolean;
+        isLocked: boolean;
+        contentHtml: string;
+        hasResourceUrl: boolean;
+      }>;
+    }>(`/api/v1/exam-series/${encodeURIComponent(seriesId)}/materials`);
+    return data;
+  },
+
+  addSeriesMaterial: async (
+    seriesId: string,
+    payload: {
+      title: string;
+      description?: string;
+      type: 'Note' | 'Pdf' | 'Video' | 'StudyMaterial';
+      contentUrl?: string;
+      contentHtml?: string;
+      durationSeconds?: number;
+      orderIndex?: number;
+      isFreePreview?: boolean;
+    },
+  ) => {
+    const { data } = await apiClient.post(`/api/v1/exam-series/${encodeURIComponent(seriesId)}/materials`, payload);
+    return data;
+  },
+
+  deleteSeriesMaterial: async (seriesId: string, materialId: string): Promise<MessageResponse> => {
+    const { data } = await apiClient.delete<MessageResponse>(
+      `/api/v1/exam-series/${encodeURIComponent(seriesId)}/materials/${encodeURIComponent(materialId)}`,
+    );
+    return data;
+  },
+
+  getSeriesMaterialMediaAccess: async (seriesId: string, materialId: string) => {
+    const { data } = await apiClient.post<{
+      streamUrl?: string;
+      contentHtml?: string;
+      materialType: string;
+      title: string;
+      watermarkText?: string;
+      provider?: string;
+    }>(`/api/v1/exam-series/${encodeURIComponent(seriesId)}/materials/${encodeURIComponent(materialId)}/media-access`);
+    return data;
+  },
+
+  getSeriesAnalytics: async (seriesId: string) => {
+    const { data } = await apiClient.get(`/api/v1/exam-series/${encodeURIComponent(seriesId)}/analytics`);
+    return data.analytics;
+  },
+
+  getSeriesPracticeCatalog: async (seriesId: string) => {
+    const { data } = await apiClient.get(`/api/v1/exam-series/${encodeURIComponent(seriesId)}/practice/catalog`);
+    return data;
+  },
+
+  startSeriesPractice: async (
+    seriesId: string,
+    payload: { subjectId?: string; topicId?: string; difficultyId?: string; questionCount?: number },
+  ) => {
+    const { data } = await apiClient.post(`/api/v1/exam-series/${encodeURIComponent(seriesId)}/practice/start`, payload);
+    return data.session;
+  },
+
+  submitSeriesPractice: async (
+    seriesId: string,
+    sessionId: string,
+    payload: { answers: Array<{ questionId: string; selectedOption?: string; selectedOptions?: string[]; textAnswer?: string }> },
+  ) => {
+    const { data } = await apiClient.post(
+      `/api/v1/exam-series/${encodeURIComponent(seriesId)}/practice/${encodeURIComponent(sessionId)}/submit`,
+      payload,
+    );
+    return data.session;
+  },
+
+  getSeriesPracticeHistory: async (seriesId: string) => {
+    const { data } = await apiClient.get(`/api/v1/exam-series/${encodeURIComponent(seriesId)}/practice/history`);
+    return data;
+  },
 };

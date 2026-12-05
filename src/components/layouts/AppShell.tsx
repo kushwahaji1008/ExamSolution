@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { useNotificationHub } from '@/hooks/useNotificationHub';
+import { usePresenceHeartbeat } from '@/hooks/usePresenceHeartbeat';
 import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
 
@@ -9,8 +10,9 @@ export function AppShell() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const { pathname } = useLocation();
 
-  // Connect real-time NotificationHub while inside authenticated workspace
+  // Connect real-time NotificationHub and PresenceHub heartbeats inside authenticated workspace
   useNotificationHub();
+  usePresenceHeartbeat();
 
   // Ensure private workspace routes default to noindex when not handled by public catalog pages
   useEffect(() => {

@@ -10,6 +10,27 @@ export default defineConfig({
       '@': path.resolve(__dirname, './src'),
     },
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules/react') || id.includes('node_modules/react-dom') || id.includes('node_modules/react-router-dom')) {
+            return 'react-vendor';
+          }
+          if (id.includes('node_modules/@tanstack/react-query') || id.includes('node_modules/axios') || id.includes('node_modules/zustand')) {
+            return 'query-vendor';
+          }
+          if (id.includes('node_modules/pdfjs-dist')) {
+            return 'pdf-vendor';
+          }
+          if (id.includes('node_modules/@microsoft/signalr')) {
+            return 'signalr-vendor';
+          }
+          return undefined;
+        },
+      },
+    },
+  },
   server: {
     port: 3000,
     strictPort: true,

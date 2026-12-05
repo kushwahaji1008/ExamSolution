@@ -2,7 +2,7 @@ import * as signalR from '@microsoft/signalr';
 import { env } from './env';
 import { tokenStorage } from './tokenStorage';
 
-export function createHubConnection(hubPath: '/hubs/notifications' | '/hubs/proctoring' | '/hubs/liveclass'): signalR.HubConnection {
+export function createHubConnection(hubPath: '/hubs/notifications' | '/hubs/proctoring' | '/hubs/liveclass' | '/hubs/presence'): signalR.HubConnection {
   return new signalR.HubConnectionBuilder()
     .withUrl(`${env.apiBaseUrl}${hubPath}`, {
       accessTokenFactory: () => tokenStorage.getAccessToken() ?? '',

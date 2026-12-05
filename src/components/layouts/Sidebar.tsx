@@ -1,5 +1,6 @@
 import { NavLink } from 'react-router-dom';
 import {
+  Activity,
   Award,
   BarChart3,
   Bell,
@@ -7,23 +8,29 @@ import {
   ClipboardCheck,
   Database,
   Eye,
+  Flame,
   GraduationCap,
   HelpCircle,
   Layers,
   LayoutDashboard,
+  Link2,
   PanelLeftClose,
   PanelLeftOpen,
   PlaySquare,
   Radio,
+  Settings,
+  Shield,
   ShieldAlert,
   Trophy,
+  UserCheck,
   UserCog,
   Users,
   Wallet,
   X,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
-import { cn, getRoleLabel, isAdminRole, isStaffRole } from '@/lib/utils';
+import { UserRole } from '@/types/auth.types';
+import { cn, getRoleLabel } from '@/lib/utils';
 
 interface NavItem {
   label: string;
@@ -44,47 +51,125 @@ export function Sidebar({
   onCloseMobile: () => void;
 }) {
   const { user } = useAuth();
-  const staff = isStaffRole(user?.role);
-  const admin = isAdminRole(user?.role);
+  const role = Number(user?.role ?? UserRole.Student);
 
-  const sections: Array<{ heading: string; items: NavItem[] }> = [
-    {
-      heading: 'Overview',
-      items: [
-        { label: 'Dashboard', to: '/dashboard', icon: LayoutDashboard, visible: true },
-        { label: 'Courses', to: '/courses', icon: BookOpen, visible: true },
-        { label: 'Video Classes', to: '/video-classes', icon: PlaySquare, visible: true },
-        { label: 'Live Classes', to: '/live-classes', icon: Radio, visible: true },
-      ],
-    },
-    {
-      heading: 'Assessments',
-      items: [
-        { label: staff ? 'Exams & Series' : 'Exam Series', to: '/exams', icon: staff ? ClipboardCheck : Layers, visible: true },
-        { label: 'Question Bank', to: '/question-bank', icon: Database, visible: staff },
-        { label: 'Results & Certs', to: '/results', icon: Award, visible: true },
-        { label: 'Ranks & Top 15', to: '/ranks', icon: Trophy, visible: true },
-        { label: 'Proctoring', to: '/proctoring', icon: Eye, visible: staff },
-      ],
-    },
-    {
-      heading: 'Account & Insights',
-      items: [
-        { label: 'Analytics & Reports', to: '/analytics', icon: BarChart3, visible: true },
-        { label: 'Wallet & Access', to: '/wallet', icon: Wallet, visible: true },
-        { label: 'Notifications', to: '/notifications', icon: Bell, visible: true },
-        { label: 'Profile & Security', to: '/profile', icon: UserCog, visible: true },
-      ],
-    },
-    {
-      heading: 'Administration & Help',
-      items: [
-        { label: 'User Management', to: '/admin/users', icon: Users, visible: admin },
-        { label: 'Verify Certificate', to: '/verify-certificate', icon: ShieldAlert, visible: true },
-        { label: 'Contact & Requests', to: '/contact', icon: HelpCircle, visible: true },
-      ],
-    },
-  ];
+  const sections: Array<{ heading: string; items: NavItem[] }> =
+    role === UserRole.SuperAdmin
+      ? [
+          {
+            heading: 'Super Admin Control',
+            items: [
+              { label: 'System Dashboard', to: '/super-admin/dashboard', icon: LayoutDashboard, visible: true },
+              { label: 'Admins & Users', to: '/super-admin/admins', icon: Users, visible: true },
+              { label: 'Connections Audit', to: '/super-admin/connections', icon: Link2, visible: true },
+              { label: 'Database Health', to: '/super-admin/database', icon: Database, visible: true },
+              { label: 'Security Center', to: '/super-admin/security', icon: Shield, visible: true },
+              { label: 'Platform Rules', to: '/super-admin/settings', icon: Settings, visible: true },
+            ],
+          },
+          {
+            heading: 'Platform Catalog & Insights',
+            items: [
+              { label: 'Live Monitoring', to: '/admin/live-monitoring', icon: Activity, visible: true },
+              { label: 'Courses & Series', to: '/courses', icon: BookOpen, visible: true },
+              { label: 'Exams & Question Bank', to: '/question-bank', icon: ClipboardCheck, visible: true },
+              { label: 'Analytics', to: '/analytics', icon: BarChart3, visible: true },
+              { label: 'Notifications', to: '/notifications', icon: Bell, visible: true },
+              { label: 'Profile', to: '/profile', icon: UserCog, visible: true },
+            ],
+          },
+        ]
+      : role === UserRole.Admin
+        ? [
+            {
+              heading: 'Admin Workspace',
+              items: [
+                { label: 'Admin Dashboard', to: '/admin/dashboard', icon: LayoutDashboard, visible: true },
+                { label: 'Live Monitoring', to: '/admin/live-monitoring', icon: Activity, visible: true },
+                { label: 'Connected Teachers', to: '/admin/teachers', icon: UserCheck, visible: true },
+                { label: 'Teacher Connections', to: '/admin/connections', icon: Link2, visible: true },
+                { label: 'Students Tracking', to: '/admin/students', icon: GraduationCap, visible: true },
+              ],
+            },
+            {
+              heading: 'Content & Operations',
+              items: [
+                { label: 'User Directory', to: '/admin/users', icon: Users, visible: true },
+                { label: 'Courses', to: '/courses', icon: BookOpen, visible: true },
+                { label: 'Exam Series', to: '/exams', icon: Layers, visible: true },
+                { label: 'Question Bank', to: '/question-bank', icon: Database, visible: true },
+                { label: 'Results & Certs', to: '/results', icon: Award, visible: true },
+                { label: 'Analytics', to: '/analytics', icon: BarChart3, visible: true },
+              ],
+            },
+            {
+              heading: 'Account',
+              items: [
+                { label: 'Notifications', to: '/notifications', icon: Bell, visible: true },
+                { label: 'Profile & Security', to: '/profile', icon: UserCog, visible: true },
+              ],
+            },
+          ]
+        : role === UserRole.Teacher
+          ? [
+              {
+                heading: 'Teacher Studio',
+                items: [
+                  { label: 'Teacher Dashboard', to: '/teacher/dashboard', icon: LayoutDashboard, visible: true },
+                  { label: 'My Courses', to: '/teacher/courses', icon: BookOpen, visible: true },
+                  { label: 'Exam Series', to: '/teacher/exams', icon: Layers, visible: true },
+                  { label: 'Question Bank', to: '/teacher/question-bank', icon: Database, visible: true },
+                  { label: 'My Students', to: '/teacher/students', icon: Users, visible: true },
+                  { label: 'Admin Connections', to: '/teacher/connections', icon: Link2, visible: true },
+                ],
+              },
+              {
+                heading: 'Delivery & Evaluation',
+                items: [
+                  { label: 'Live Classes', to: '/live-classes', icon: Radio, visible: true },
+                  { label: 'Results & Grading', to: '/teacher/results', icon: Award, visible: true },
+                  { label: 'Proctoring', to: '/teacher/proctoring', icon: Eye, visible: true },
+                  { label: 'Analytics', to: '/teacher/analytics', icon: BarChart3, visible: true },
+                ],
+              },
+              {
+                heading: 'Account',
+                items: [
+                  { label: 'Notifications', to: '/notifications', icon: Bell, visible: true },
+                  { label: 'Profile & Security', to: '/profile', icon: UserCog, visible: true },
+                ],
+              },
+            ]
+          : [
+              {
+                heading: 'Learning',
+                items: [
+                  { label: 'Dashboard', to: '/student/dashboard', icon: LayoutDashboard, visible: true },
+                  { label: 'Study Tracker', to: '/student/study', icon: Flame, visible: true },
+                  { label: 'Leaderboard', to: '/student/leaderboard', icon: Trophy, visible: true },
+                  { label: 'Courses', to: '/student/courses', icon: BookOpen, visible: true },
+                  { label: 'Exam Series', to: '/student/exam-series', icon: Layers, visible: true },
+                  { label: 'Video & Live Classes', to: '/video-classes', icon: PlaySquare, visible: true },
+                ],
+              },
+              {
+                heading: 'Assessments & Progress',
+                items: [
+                  { label: 'Results & Certs', to: '/student/results', icon: Award, visible: true },
+                  { label: 'Exam Ranks & Top 15', to: '/ranks', icon: ClipboardCheck, visible: true },
+                  { label: 'Wallet & Coins', to: '/wallet', icon: Wallet, visible: true },
+                ],
+              },
+              {
+                heading: 'Account & Support',
+                items: [
+                  { label: 'Notifications', to: '/notifications', icon: Bell, visible: true },
+                  { label: 'Profile & Security', to: '/profile', icon: UserCog, visible: true },
+                  { label: 'Verify Certificate', to: '/verify-certificate', icon: ShieldAlert, visible: true },
+                  { label: 'Contact & Requests', to: '/contact', icon: HelpCircle, visible: true },
+                ],
+              },
+            ];
 
   const renderLinks = (isMobile: boolean) => (
     <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4">

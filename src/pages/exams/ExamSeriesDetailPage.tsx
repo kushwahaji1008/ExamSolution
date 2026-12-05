@@ -31,13 +31,16 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { Select } from '@/components/ui/Select';
+import { Tabs } from '@/components/ui/Tabs';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { CardGridSkeleton, Skeleton } from '@/components/ui/Skeleton';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ErrorBanner } from '@/components/ui/ErrorBanner';
 import { ThumbnailImage } from '@/components/ui/ThumbnailImage';
 import { ExpandableDescriptionBox } from '@/components/ui/ExpandableDescriptionBox';
+import { SeriesMaterialsTab, SeriesPracticeTab } from '@/components/exams/SeriesContentAndPracticePanel';
 import { SeoHead } from '@/components/seo/SeoHead';
+import { useStudySessionTracker } from '@/hooks/useStudySessionTracker';
 
 const statusBadge = (status: ExamStatus) => {
   switch (status) {
@@ -67,6 +70,7 @@ export function ExamSeriesDetailPage() {
 
   const [examSearch, setExamSearch] = useState('');
   const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
+  const [seriesTab, setSeriesTab] = useState<'exams' | 'materials' | 'practice'>('exams');
   const [buyConfirmOpen, setBuyConfirmOpen] = useState(false);
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [selectedExamToAdd, setSelectedExamToAdd] = useState('');
@@ -81,6 +85,12 @@ export function ExamSeriesDetailPage() {
     queryKey: ['exam-series', 'access', seriesId],
     queryFn: () => enrollmentApi.checkSeriesAccess(seriesId),
     enabled: Boolean(seriesId) && isAuthenticated && !staff,
+  });
+
+  useStudySessionTracker({
+    enabled: Boolean(seriesId) && isAuthenticated && !staff && Boolean(seriesAccessQuery?.data?.hasAccess),
+    examSeriesId: seriesId,
+    contentType: 'ExamSeries',
   });
 
   const walletQuery = useQuery({
@@ -233,13 +243,21 @@ export function ExamSeriesDetailPage() {
               </Button>
             </Link>
             {canManageSeries && (
-              <Button
-                size="sm"
-                onClick={() => setAddModalOpen(true)}
-                leftIcon={<Plus className="h-4 w-4" />}
-              >
-                Add Exam
-              </Button>
+              <>
+                <Link to={`/exams/new?seriesId=${encodeURIComponent(series.seriesId)}`}>
+                  <Button size="sm" leftIcon={<Plus className="h-4 w-4" />}>
+                    Create Exam in Series
+                  </Button>
+                </Link>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setAddModalOpen(true)}
+                  leftIcon={<Plus className="h-4 w-4" />}
+                >
+                  Link Unassigned
+                </Button>
+              </>
             )}
             {!staff &&
               (seriesAccessQuery.data?.hasAccess ? (
@@ -328,38 +346,45 @@ export function ExamSeriesDetailPage() {
       )}
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="text-lg font-bold text-slate-900 dark:text-white">
-            Exams Inside This Series ({filteredExams.length})
-          </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            Open any exam below to inspect marking rules and begin your single attempt.
-          </p>
-        </div>
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <div className="w-full sm:w-44">
-            <Select
-              aria-label="Sort exams by creation date"
-              value={sortOrder}
-              onChange={(e) => setSortOrder(e.target.value as 'newest' | 'oldest')}
-              options={[
-                { label: 'Newest First', value: 'newest' },
-                { label: 'Oldest First', value: 'oldest' },
-              ]}
-            />
+        <Tabs
+          activeTab={seriesTab}
+          onChange={(k) => setSeriesTab(k as 'exams' | 'materials' | 'practice')}
+          tabs={[
+            { id: 'exams', label: `Exams (${filteredExams.length})` },
+            { id: 'materials', label: 'Materials & Notes' },
+            ...(isOwned ? [{ id: 'practice' as const, label: 'Practice Tests' }] : []),
+          ]}
+        />
+        {seriesTab === 'exams' && (
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <div className="w-full sm:w-44">
+              <Select
+                aria-label="Sort exams by creation date"
+                value={sortOrder}
+                onChange={(e) => setSortOrder(e.target.value as 'newest' | 'oldest')}
+                options={[
+                  { label: 'Newest First', value: 'newest' },
+                  { label: 'Oldest First', value: 'oldest' },
+                ]}
+              />
+            </div>
+            <div className="w-full sm:w-64">
+              <Input
+                placeholder="Search exams inside series..."
+                value={examSearch}
+                onChange={(e) => setExamSearch(e.target.value)}
+                leftIcon={<Search className="h-4 w-4" />}
+              />
+            </div>
           </div>
-          <div className="w-full sm:w-64">
-            <Input
-              placeholder="Search exams inside series..."
-              value={examSearch}
-              onChange={(e) => setExamSearch(e.target.value)}
-              leftIcon={<Search className="h-4 w-4" />}
-            />
-          </div>
-        </div>
+        )}
       </div>
 
-      {filteredExams.length === 0 ? (
+      {seriesTab === 'materials' ? (
+        <SeriesMaterialsTab seriesId={series.seriesId} canManage={canManageSeries} hasAccess={isOwned} />
+      ) : seriesTab === 'practice' && isOwned ? (
+        <SeriesPracticeTab seriesId={series.seriesId} />
+      ) : filteredExams.length === 0 ? (
         <EmptyState
           icon={<ClipboardCheck className="h-6 w-6" />}
           title="No exams in this series yet"
@@ -524,7 +549,7 @@ export function ExamSeriesDetailPage() {
           value={selectedExamToAdd}
           onChange={(e) => setSelectedExamToAdd(e.target.value)}
           options={(allExamsForStaffQuery.data ?? [])
-            .filter((e) => !series.examIds.includes(e.examId))
+            .filter((e) => !e.examSeriesId && !e.courseId && !series.examIds.includes(e.examId))
             .map((e) => ({
               label: `${e.examId} — ${e.title}`,
               value: e.examId,

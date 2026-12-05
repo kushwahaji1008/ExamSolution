@@ -127,6 +127,7 @@ export interface Exam {
   id: string;
   examId: string;
   courseId: string;
+  examSeriesId?: string;
   title: string;
   description: string;
   thumbnailUrl?: string;
@@ -162,6 +163,7 @@ export interface ExamDto {
   id: string;
   examId: string;
   courseId: string;
+  examSeriesId?: string;
   title: string;
   description: string;
   thumbnailUrl?: string;
@@ -187,6 +189,7 @@ export interface ExamDto {
 
 export interface CreateExamRequest {
   courseId: string;
+  examSeriesId?: string;
   title: string;
   description: string;
   thumbnailUrl?: string;

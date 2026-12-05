@@ -6,6 +6,15 @@ export enum QuestionType {
   LongAnswer = 4,
   CodeEvaluation = 5,
   FillInTheBlanks = 6,
+  MatchFollowing = 7,
+  AssertionReason = 8,
+  Numerical = 9,
+  PassageBased = 10,
+}
+
+export interface MatchPair {
+  left: string;
+  right: string;
 }
 
 export enum QuestionStatus {
@@ -41,8 +50,18 @@ export interface QuestionDto {
   categoryId?: string | null;
   subjectId?: string | null;
   topicId?: string | null;
+  subtopicId?: string | null;
+  chapterId?: string | null;
+  language?: string | null;
   imageUrl?: string | null;
   codeSnippet?: string | null;
+  matchPairs?: MatchPair[] | null;
+  assertionText?: string | null;
+  reasonText?: string | null;
+  numericalAnswer?: number | null;
+  numericalTolerance?: number | null;
+  numericalUnit?: string | null;
+  passageText?: string | null;
   correctAnswer?: string | null;
   correctOptions?: string[];
   explanation?: string | null;
@@ -72,8 +91,18 @@ export interface CreateQuestionRequest {
   categoryId?: string | null;
   subjectId?: string | null;
   topicId?: string | null;
+  subtopicId?: string | null;
+  chapterId?: string | null;
+  language?: string | null;
   imageUrl?: string | null;
   codeSnippet?: string | null;
+  matchPairs?: MatchPair[] | null;
+  assertionText?: string | null;
+  reasonText?: string | null;
+  numericalAnswer?: number | null;
+  numericalTolerance?: number | null;
+  numericalUnit?: string | null;
+  passageText?: string | null;
   correctAnswer?: string | null;
   correctOptions?: string[];
   explanation?: string | null;

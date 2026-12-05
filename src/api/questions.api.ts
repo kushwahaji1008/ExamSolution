@@ -152,4 +152,72 @@ export const questionsApi = {
     );
     return data;
   },
+
+  getPaged: async (params?: {
+    page?: number;
+    pageSize?: number;
+    categoryId?: string;
+    subjectId?: string;
+    topicId?: string;
+    subtopicId?: string;
+    chapterId?: string;
+    type?: number;
+    language?: string;
+    search?: string;
+  }) => {
+    const { data } = await apiClient.get<{
+      items: QuestionDto[];
+      totalCount: number;
+      page: number;
+      pageSize: number;
+    }>('/api/v1/questions/paged', { params });
+    return data;
+  },
+
+  checkDuplicate: async (questionText: string) => {
+    const { data } = await apiClient.post<{
+      isDuplicate: boolean;
+      matches: Array<{ id: string; questionText: string }>;
+    }>('/api/v1/questions/check-duplicate', { questionText });
+    return data;
+  },
+
+  getPartitions: async () => {
+    const { data } = await apiClient.get('/api/v1/questions/partitions');
+    return data;
+  },
+
+  getSubtopics: async (topicId?: string) => {
+    const { data } = await apiClient.get<Array<{ id: string; topicId: string; name: string }>>('/api/v1/subtopics', {
+      params: topicId ? { topicId } : undefined,
+    });
+    return data;
+  },
+
+  createSubtopic: async (payload: { name: string; topicId: string }) => {
+    const { data } = await apiClient.post('/api/v1/subtopics', payload);
+    return data;
+  },
+
+  deleteSubtopic: async (id: string) => {
+    const { data } = await apiClient.delete(`/api/v1/subtopics/${id}`);
+    return data;
+  },
+
+  getChapters: async (subjectId?: string) => {
+    const { data } = await apiClient.get<Array<{ id: string; subjectId: string; name: string }>>('/api/v1/chapters', {
+      params: subjectId ? { subjectId } : undefined,
+    });
+    return data;
+  },
+
+  createChapter: async (payload: { name: string; subjectId: string }) => {
+    const { data } = await apiClient.post('/api/v1/chapters', payload);
+    return data;
+  },
+
+  deleteChapter: async (id: string) => {
+    const { data } = await apiClient.delete(`/api/v1/chapters/${id}`);
+    return data;
+  },
 };

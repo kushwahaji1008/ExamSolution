@@ -7,7 +7,7 @@ import { ArrowRight, Eye, EyeOff, KeyRound, Lock, Mail, ShieldCheck } from 'luci
 import { authApi } from '@/api/auth.api';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
-import { extractApiError } from '@/lib/utils';
+import { extractApiError, getRolePortalHome } from '@/lib/utils';
 import { loginSchema, type LoginFormValues } from '@/schemas/auth.schemas';
 import { AuthLayout } from '@/components/layouts/AuthLayout';
 import { Button } from '@/components/ui/Button';
@@ -33,7 +33,7 @@ export function LoginPage() {
   const [useRecovery, setUseRecovery] = useState(false);
   const [mfaLoading, setMfaLoading] = useState(false);
 
-  const redirectTo = (location.state as { from?: string } | null)?.from || '/dashboard';
+  const requestedFrom = (location.state as { from?: string } | null)?.from;
 
   const {
     register,
@@ -61,7 +61,7 @@ export function LoginPage() {
         return;
       }
       toast.success('Welcome back', `Signed in as ${response.user.fullName}`);
-      navigate(redirectTo, { replace: true });
+      navigate(requestedFrom || getRolePortalHome(response.user.role), { replace: true });
     } catch (err) {
       const parsed = extractApiError(err, 'Invalid email or password.');
       if (parsed.message === 'MFA_REQUIRED') {
@@ -95,7 +95,7 @@ export function LoginPage() {
         : await authApi.mfaChallenge(mfaUserId.trim(), mfaCode.trim(), mfaChallengeToken || undefined);
       completeAuthSession(response, getValues('rememberMe') ?? true);
       toast.success('MFA verified', `Signed in as ${response.user.fullName}`);
-      navigate(redirectTo, { replace: true });
+      navigate(requestedFrom || getRolePortalHome(response.user.role), { replace: true });
     } catch (err) {
       setServerError(extractApiError(err, 'Invalid verification code.').message);
     } finally {

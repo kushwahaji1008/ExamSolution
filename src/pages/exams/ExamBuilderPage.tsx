@@ -67,6 +67,7 @@ export function ExamBuilderPage() {
   const { examId } = useParams<{ examId: string }>();
   const [searchParams] = useSearchParams();
   const initialCourseId = searchParams.get('courseId') ?? '';
+  const initialSeriesId = searchParams.get('seriesId') ?? '';
   const isEditing = Boolean(examId);
   const navigate = useNavigate();
   const toast = useToast();
@@ -392,6 +393,34 @@ export function ExamBuilderPage() {
         return examId!;
       }
 
+      // Create inside strict ExamSeries container when seriesId is scoped, or standalone/course exam otherwise
+      if (initialSeriesId) {
+        const createdSeriesRes = await examsApi.createExamInsideSeries(initialSeriesId, {
+          courseId: '',
+          examSeriesId: initialSeriesId,
+          title: vals.title.trim(),
+          description: vals.description,
+          thumbnailUrl: vals.thumbnailUrl?.trim() ?? '',
+          durationMinutes: vals.durationMinutes,
+          scheduledStartTime: startIso,
+          scheduledEndTime: endIso,
+          type: vals.type,
+          status,
+          questionIds: selectedQuestionIds,
+          sections: normalizedSections,
+          settings,
+          grading,
+          defaultMarksPerQuestion: fallbackMarks,
+          defaultNegativeMarksPerQuestion: fallbackNeg,
+          totalMarks: finalTotalMarks,
+          passingMarks: vals.passingMarks,
+          allowedStudents,
+          blockedStudents,
+          instructionsHtml: vals.instructionsHtml || null,
+        });
+        return createdSeriesRes.exam.examId;
+      }
+
       // Single atomic request creates the complete exam with sections & section-level scoring
       const createdRes = await examsApi.create({
         courseId: vals.courseId,
@@ -651,15 +680,21 @@ export function ExamBuilderPage() {
                 onChange={(url) => setValue('thumbnailUrl', url, { shouldDirty: true })}
               />
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                <Select
-                  label="Linked Course (Optional)"
-                  placeholder="Standalone Exam"
-                  options={(coursesQuery.data ?? []).map((c) => ({
-                    label: `${c.courseId} — ${c.title}`,
-                    value: c.courseId,
-                  }))}
-                  {...register('courseId')}
-                />
+                {initialSeriesId ? (
+                  <div className="rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs text-indigo-800 dark:border-indigo-800/50 dark:bg-indigo-950/40 dark:text-indigo-200">
+                    Contained exclusively in Series <strong>{initialSeriesId}</strong>
+                  </div>
+                ) : (
+                  <Select
+                    label="Linked Course (Optional)"
+                    placeholder="Standalone Exam"
+                    options={(coursesQuery.data ?? []).map((c) => ({
+                      label: `${c.courseId} — ${c.title}`,
+                      value: c.courseId,
+                    }))}
+                    {...register('courseId')}
+                  />
+                )}
                 <Select
                   label="Exam Type"
                   value={watch('type')}

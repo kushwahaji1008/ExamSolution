@@ -84,6 +84,19 @@ export function isSuperAdminRole(role?: UserRole | number | null): boolean {
   return role === UserRole.SuperAdmin;
 }
 
+export function getRolePortalHome(role?: UserRole | number | null): string {
+  switch (Number(role)) {
+    case UserRole.SuperAdmin:
+      return '/super-admin/dashboard';
+    case UserRole.Admin:
+      return '/admin/dashboard';
+    case UserRole.Teacher:
+      return '/teacher/dashboard';
+    default:
+      return '/student/dashboard';
+  }
+}
+
 /**
  * Strips potentially unsafe script tags/inline event handlers from backend HTML strings
  * before rendering inside sanitized preview containers.
