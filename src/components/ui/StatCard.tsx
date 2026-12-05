@@ -19,20 +19,20 @@ const accentMap = {
 
 export function StatCard({ label, value, subtitle, icon, accent = 'indigo' }: StatCardProps) {
   return (
-    <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs transition-all hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700">
+    <div className="min-w-0 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs transition-all hover:border-slate-300 sm:p-5 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700">
       <div className="flex items-start justify-between gap-3">
-        <div>
+        <div className="min-w-0">
           <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
             {label}
           </p>
-          <p className="mt-2 text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+          <p className="mt-1.5 break-words text-xl font-bold tracking-tight text-slate-900 sm:mt-2 sm:text-2xl dark:text-white">
             {value}
           </p>
           {subtitle && (
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{subtitle}</p>
           )}
         </div>
-        <div className={cn('flex h-11 w-11 shrink-0 items-center justify-center rounded-xl', accentMap[accent])}>
+        <div className={cn('flex h-10 w-10 shrink-0 items-center justify-center rounded-xl sm:h-11 sm:w-11', accentMap[accent])}>
           {icon}
         </div>
       </div>

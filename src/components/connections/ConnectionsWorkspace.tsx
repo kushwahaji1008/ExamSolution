@@ -93,7 +93,7 @@ export function ConnectionsWorkspace({ mode }: { mode: 'teacher' | 'admin' }) {
             {c.requestNote && <p className="mt-0.5 text-xs italic text-slate-500">"{c.requestNote}"</p>}
           </div>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
           <Badge variant={c.status === 'Accepted' ? 'success' : 'warning'}>{c.status}</Badge>
           {section === 'incoming' && (
             <>
@@ -197,7 +197,7 @@ export function ConnectionsWorkspace({ mode }: { mode: 'teacher' | 'admin' }) {
                           </p>
                         </div>
                       </div>
-                      <div className="flex items-center gap-2 shrink-0">
+                      <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:shrink-0">
                         {cand.connectionStatus === 'Accepted' ? (
                           <Badge variant="success">Connected</Badge>
                         ) : cand.connectionStatus === 'Pending' ? (
@@ -209,7 +209,7 @@ export function ConnectionsWorkspace({ mode }: { mode: 'teacher' | 'admin' }) {
                               placeholder="Optional note"
                               value={noteByTarget[cand.userId] ?? ''}
                               onChange={(e) => setNoteByTarget((p) => ({ ...p, [cand.userId]: e.target.value }))}
-                              className="w-36 rounded-lg border border-slate-200 px-2.5 py-1 text-xs dark:border-slate-700 dark:bg-slate-900"
+                              className="h-8 min-w-[130px] flex-1 rounded-lg border border-slate-200 px-2.5 py-1 text-base sm:w-40 sm:flex-none sm:text-xs dark:border-slate-700 dark:bg-slate-900"
                             />
                             <Button
                               size="xs"
@@ -232,7 +232,7 @@ export function ConnectionsWorkspace({ mode }: { mode: 'teacher' | 'admin' }) {
               <p className="py-6 text-center text-xs text-slate-500">No connection history yet.</p>
             ) : (
               data!.history.map((h) => (
-                <div key={h.id} className="flex items-center justify-between py-2.5 text-xs">
+                <div key={h.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs">
                   <div>
                     <span className="font-semibold">{h.fromStatus} {'->'} {h.toStatus}</span>
                     {h.note && <span className="ml-2 text-slate-500">"{h.note}"</span>}

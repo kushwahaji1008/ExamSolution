@@ -622,7 +622,7 @@ export function ExamBuilderPage() {
         title={isEditing ? `Edit Exam (${examId})` : 'Create New Exam'}
         description="Configure exam details, upload section CSVs, auto-select random Question Bank questions, or set fees and proctoring policies."
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Link to={isEditing ? `/exams/${examId}` : '/exams'}>
               <Button variant="outline">Cancel</Button>
             </Link>
@@ -966,7 +966,7 @@ export function ExamBuilderPage() {
                               </Button>
                             </div>
                           </div>
-                          <div className="grid grid-cols-2 gap-3 sm:max-w-md">
+                          <div className="grid grid-cols-1 gap-3 sm:max-w-md sm:grid-cols-2">
                             <Input
                               label="Marks / Question"
                               type="number"
@@ -1022,7 +1022,7 @@ export function ExamBuilderPage() {
                                       <span className="font-mono font-semibold text-indigo-600">
                                         Q{qIdx + 1} · #{displayQId}
                                       </span>
-                                      <span className="truncate font-medium text-slate-900 dark:text-white">
+                                      <span className="min-w-0 break-words font-medium text-slate-900 dark:text-white">
                                         {q ? q.questionText : `Question #${displayQId}`}
                                       </span>
                                       {q?.isExamExclusive && (

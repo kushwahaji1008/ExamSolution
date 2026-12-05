@@ -305,7 +305,7 @@ export function ExamAnswerKeyModal({
                       : 'flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 py-2 text-left text-xs text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800/50'
                   }
                 >
-                  <span className="min-w-0">
+                  <span className="min-w-0 break-words">
                     <span className="mr-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded bg-indigo-50 px-1 font-mono text-[11px] font-bold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
                       {optNo}
                     </span>
@@ -371,9 +371,10 @@ export function ExamAnswerKeyModal({
               disabled={configuredCount === 0 || saveMutation.isPending}
               isLoading={saveMutation.isPending}
               onClick={() => saveMutation.mutate()}
-              leftIcon={<KeyRound className="h-4 w-4" />}
+              className="whitespace-normal text-left sm:whitespace-nowrap"
+              leftIcon={<KeyRound className="h-4 w-4 shrink-0" />}
             >
-              Save Key &amp; Auto-Match ({configuredCount}/{allQuestions.length})
+              Save Key &amp; Match ({configuredCount}/{allQuestions.length})
             </Button>
           </div>
         </div>

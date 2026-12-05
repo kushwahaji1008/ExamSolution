@@ -431,6 +431,81 @@ export function AdminUsersPage() {
                 data={usersQuery.data?.data ?? []}
                 columns={columns}
                 rowKey={(u) => u.userId}
+                renderMobileCard={(u) => {
+                  const editable = canManageTargetRole(u.role);
+                  return (
+                    <div className="space-y-2.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="truncate font-semibold text-slate-900 dark:text-white">{u.fullName}</p>
+                          <p className="truncate text-xs text-slate-500">
+                            {u.email} · <span className="font-mono">{u.userId}</span>
+                          </p>
+                        </div>
+                        <Badge variant="primary" className="shrink-0">{getRoleLabel(u.role)}</Badge>
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div className="flex flex-wrap gap-1.5">
+                          <Badge variant={u.isEmailVerified ? 'success' : 'warning'}>
+                            {u.isEmailVerified ? 'Verified' : 'Unverified'}
+                          </Badge>
+                          {u.mfaEnabled && <Badge variant="info">MFA</Badge>}
+                        </div>
+                        <span className="text-slate-400">{formatDate(u.createdAt)}</span>
+                      </div>
+                      <div className="flex flex-wrap items-center justify-end gap-1.5 border-t border-slate-100 pt-2 dark:border-slate-800">
+                        {editable ? (
+                          <>
+                            <Button
+                              size="xs"
+                              variant="secondary"
+                              onClick={() => {
+                                setCoinTarget({ userId: u.userId, fullName: u.fullName, email: u.email });
+                                setCoinAmount('100');
+                                setCoinReason('');
+                              }}
+                              leftIcon={<Coins className="h-3.5 w-3.5" />}
+                            >
+                              Coins
+                            </Button>
+                            <Button size="xs" variant="outline" onClick={() => openInspector(u.userId)}>
+                              Manage
+                            </Button>
+                            <Button
+                              size="xs"
+                              variant="ghost"
+                              aria-label={`Edit ${u.fullName}`}
+                              onClick={() => {
+                                setEditingUser(u);
+                                editForm.reset({
+                                  fullName: u.fullName,
+                                  role: u.role,
+                                  isActive: true,
+                                  isEmailVerified: u.isEmailVerified,
+                                });
+                              }}
+                            >
+                              <Edit3 className="h-3.5 w-3.5" />
+                            </Button>
+                            <Button
+                              size="xs"
+                              variant="ghost"
+                              aria-label={`Delete ${u.fullName}`}
+                              onClick={() => setDeleteTarget(u)}
+                            >
+                              <Trash2 className="h-3.5 w-3.5 text-rose-500" />
+                            </Button>
+                          </>
+                        ) : (
+                          <Badge variant="neutral">
+                            <Lock className="h-3 w-3" />
+                            SuperAdmin Only
+                          </Badge>
+                        )}
+                      </div>
+                    </div>
+                  );
+                }}
                 emptyState={
                   <div className="p-6">
                     <EmptyState
@@ -468,7 +543,7 @@ export function AdminUsersPage() {
                     value={newRoleName}
                     onChange={(e) => setNewRoleName(e.target.value)}
                   />
-                  <div className="flex gap-2">
+                  <div className="flex flex-col gap-2 sm:flex-row">
                     <Input
                       placeholder="Short role description..."
                       value={newRoleDesc}
@@ -476,6 +551,7 @@ export function AdminUsersPage() {
                     />
                     <Button
                       size="sm"
+                      className="shrink-0"
                       disabled={!newRoleName.trim()}
                       isLoading={createRoleMutation.isPending}
                       onClick={() => createRoleMutation.mutate()}
@@ -497,9 +573,9 @@ export function AdminUsersPage() {
                 <div className="space-y-2">
                   {(rolesQuery.data ?? []).map((r) => (
                     <div key={r.id} className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 p-3 text-sm dark:border-slate-800">
-                      <div>
-                        <p className="font-semibold">{r.name}</p>
-                        <p className="text-xs text-slate-500">{r.description}</p>
+                      <div className="min-w-0">
+                        <p className="truncate font-semibold">{r.name}</p>
+                        <p className="break-words text-xs text-slate-500">{r.description}</p>
                       </div>
                       {superAdmin && (
                         <Button
@@ -594,7 +670,7 @@ export function AdminUsersPage() {
             options={assignableRoleOptions}
             {...createForm.register('role', { valueAsNumber: true })}
           />
-          <div className="flex gap-4">
+          <div className="flex flex-wrap gap-4">
             <Checkbox label="Active" {...createForm.register('isActive')} />
             <Checkbox label="Email Verified" {...createForm.register('isEmailVerified')} />
           </div>
@@ -630,7 +706,7 @@ export function AdminUsersPage() {
             options={assignableRoleOptions}
             {...editForm.register('role', { valueAsNumber: true })}
           />
-          <div className="flex gap-4">
+          <div className="flex flex-wrap gap-4">
             <Checkbox label="Active" {...editForm.register('isActive')} />
             <Checkbox label="Email Verified" {...editForm.register('isEmailVerified')} />
           </div>

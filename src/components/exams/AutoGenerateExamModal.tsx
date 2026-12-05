@@ -191,7 +191,7 @@ export function AutoGenerateExamModal({
           <span className="text-xs text-slate-500 dark:text-slate-400">
             {disabledReason ?? `${rules.length} section rule(s) · ${totalRequested} question(s) requested`}
           </span>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2">
             <Button variant="outline" onClick={onClose}>
               Cancel
             </Button>
@@ -199,11 +199,12 @@ export function AutoGenerateExamModal({
               disabled={!canSubmit || generateMutation.isPending}
               isLoading={generateMutation.isPending}
               onClick={() => generateMutation.mutate()}
-              leftIcon={<Sparkles className="h-4 w-4" />}
+              className="whitespace-normal text-left sm:whitespace-nowrap"
+              leftIcon={<Sparkles className="h-4 w-4 shrink-0" />}
             >
               {mode === 'create-exam'
                 ? `Create Exam (${totalRequested} Qs)`
-                : `Generate ${totalRequested} Random Questions`}
+                : `Generate ${totalRequested} Questions`}
             </Button>
           </div>
         </div>
@@ -218,7 +219,7 @@ export function AutoGenerateExamModal({
         )}
         {mode === 'create-exam' && (
           <div className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4 sm:grid-cols-2 lg:grid-cols-4 dark:border-slate-800 dark:bg-slate-900/60">
-            <div className="sm:col-span-2">
+            <div className="sm:col-span-2 lg:col-span-2">
               <Input
                 label="Exam Title*"
                 placeholder="e.g. Physics & Math Automated Test"
@@ -233,17 +234,17 @@ export function AutoGenerateExamModal({
               value={durationMinutes}
               onChange={(e) => setDurationMinutes(Number(e.target.value))}
             />
-            <div className="grid grid-cols-2 gap-2">
-              <Select
-                label="Exam Type"
-                value={examType}
-                onChange={(e) => setExamType(Number(e.target.value) as ExamType)}
-                options={[
-                  { label: 'MCQ', value: ExamType.MCQ },
-                  { label: 'Mixed', value: ExamType.Mixed },
-                  { label: 'Subjective', value: ExamType.Subjective },
-                ]}
-              />
+            <Select
+              label="Exam Type"
+              value={examType}
+              onChange={(e) => setExamType(Number(e.target.value) as ExamType)}
+              options={[
+                { label: 'MCQ', value: ExamType.MCQ },
+                { label: 'Mixed', value: ExamType.Mixed },
+                { label: 'Subjective', value: ExamType.Subjective },
+              ]}
+            />
+            <div className="sm:col-span-2 lg:col-span-1">
               <Select
                 label="Status"
                 value={status}
@@ -313,7 +314,7 @@ export function AutoGenerateExamModal({
                   )}
                 </div>
 
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                   <Input
                     label="Section Title"
                     placeholder={`Section ${idx + 1}`}
@@ -401,7 +402,7 @@ export function AutoGenerateExamModal({
                     onChange={(e) => updateRule(rule.id, { count: Number(e.target.value) })}
                   />
                 </div>
-                <div className="grid grid-cols-2 gap-3 sm:max-w-xs">
+                <div className="grid grid-cols-1 gap-3 sm:max-w-xs sm:grid-cols-2">
                   <Input
                     label="Marks / Question"
                     type="number"

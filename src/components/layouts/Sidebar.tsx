@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { NavLink } from 'react-router-dom';
 import {
   Activity,
@@ -52,6 +53,20 @@ export function Sidebar({
 }) {
   const { user } = useAuth();
   const role = Number(user?.role ?? UserRole.Student);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onCloseMobile();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [mobileOpen, onCloseMobile]);
 
   const sections: Array<{ heading: string; items: NavItem[] }> =
     role === UserRole.SuperAdmin
@@ -172,7 +187,7 @@ export function Sidebar({
             ];
 
   const renderLinks = (isMobile: boolean) => (
-    <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
+    <nav aria-label={isMobile ? 'Mobile Navigation' : 'Sidebar Navigation'} className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
       {sections.map((section) => {
         const visibleItems = section.items.filter((i) => i.visible);
         if (visibleItems.length === 0) return null;
@@ -220,7 +235,7 @@ export function Sidebar({
       {/* Desktop Sidebar */}
       <aside
         className={cn(
-          'hidden h-screen shrink-0 flex-col border-r border-slate-200 bg-white transition-all duration-200 lg:sticky lg:top-0 lg:flex dark:border-slate-800 dark:bg-slate-900',
+          'hidden h-dvh shrink-0 flex-col border-r border-slate-200 bg-white transition-all duration-200 lg:sticky lg:top-0 lg:flex dark:border-slate-800 dark:bg-slate-900',
           collapsed ? 'w-[76px]' : 'w-64',
         )}
       >
@@ -252,17 +267,17 @@ export function Sidebar({
 
       {/* Mobile Drawer */}
       {mobileOpen && (
-        <div className="fixed inset-0 z-50 flex lg:hidden">
+        <div className="fixed inset-0 z-50 flex lg:hidden" role="dialog" aria-modal="true" aria-label="Navigation menu">
           <div className="fixed inset-0 bg-slate-950/50 backdrop-blur-xs" onClick={onCloseMobile} />
-          <aside className="relative z-10 flex h-full w-72 max-w-[85vw] flex-col bg-white shadow-2xl dark:bg-slate-900">
-            <div className="flex h-16 items-center justify-between border-b border-slate-100 px-4 dark:border-slate-800">
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-600 text-white">
+          <aside className="relative z-10 flex h-dvh w-72 max-w-[85vw] flex-col bg-white shadow-2xl dark:bg-slate-900">
+            <div className="flex h-16 shrink-0 items-center justify-between border-b border-slate-100 px-4 dark:border-slate-800">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white">
                   <GraduationCap className="h-5 w-5" />
                 </div>
-                <div>
-                  <p className="text-sm font-bold text-slate-900 dark:text-white">ExamSolution</p>
-                  <p className="text-[11px] text-slate-400">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-bold text-slate-900 dark:text-white">ExamSolution</p>
+                  <p className="truncate text-[11px] text-slate-400">
                     {user ? getRoleLabel(user.role) : 'Portal'}
                   </p>
                 </div>
@@ -271,7 +286,7 @@ export function Sidebar({
                 type="button"
                 onClick={onCloseMobile}
                 aria-label="Close navigation menu"
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800"
+                className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
               >
                 <X className="h-5 w-5" />
               </button>

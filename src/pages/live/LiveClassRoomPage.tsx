@@ -269,7 +269,7 @@ export function LiveClassRoomPage() {
                                 className="absolute inset-y-0 left-0 bg-indigo-500/15 transition-all"
                                 style={{ width: `${pct}%` }}
                               />
-                              <div className="relative flex items-center justify-between font-medium">
+                              <div className="relative flex flex-wrap items-center justify-between gap-2 font-medium">
                                 <span>
                                   {opt.text} {voted && '(Your vote)'}
                                 </span>
@@ -290,7 +290,7 @@ export function LiveClassRoomPage() {
         </div>
 
         {/* Real-time Chat */}
-        <Card className="flex h-[540px] flex-col">
+        <Card className="flex h-[420px] flex-col sm:h-[500px] lg:h-[540px]">
           <CardHeader
             title="Live Chat"
             action={
@@ -328,7 +328,7 @@ export function LiveClassRoomPage() {
               value={chatInput}
               onChange={(e) => setChatInput(e.target.value)}
             />
-            <Button type="submit" size="sm" disabled={!chatInput.trim() || hubStatus !== 'connected'}>
+            <Button type="submit" size="sm" className="h-10 shrink-0" aria-label="Send chat message" disabled={!chatInput.trim() || hubStatus !== 'connected'}>
               <Send className="h-4 w-4" />
             </Button>
           </form>

@@ -82,7 +82,7 @@ export function StudentStudyTrackingPage() {
       {dashQuery.isError && <ErrorBanner error={dashQuery.error} />}
 
       {dashQuery.isLoading ? (
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Skeleton className="h-24" />
           <Skeleton className="h-24" />
           <Skeleton className="h-24" />
@@ -91,49 +91,49 @@ export function StudentStudyTrackingPage() {
       ) : data ? (
         <>
           {/* Compact KPI Strip */}
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <Card>
-              <CardBody className="flex items-center justify-between py-3">
-                <div>
+              <CardBody className="flex items-center justify-between gap-3 py-3.5">
+                <div className="min-w-0">
                   <p className="text-xs text-slate-500 dark:text-slate-400">Today</p>
                   <p className="text-xl font-bold text-slate-900 dark:text-white">{data.totals.todayStudyMinutes}m</p>
                   <p className="text-[11px] text-slate-500">Goal: {data.profile.dailyGoalMinutes}m</p>
                 </div>
-                <Clock className="h-6 w-6 text-indigo-500" />
+                <Clock className="h-6 w-6 shrink-0 text-indigo-500" />
               </CardBody>
             </Card>
             <Card>
-              <CardBody className="flex items-center justify-between py-3">
-                <div>
+              <CardBody className="flex items-center justify-between gap-3 py-3.5">
+                <div className="min-w-0">
                   <p className="text-xs text-slate-500 dark:text-slate-400">Current Streak</p>
                   <p className="text-xl font-bold text-amber-600 dark:text-amber-400">{data.profile.currentStreak} days</p>
                   <p className="text-[11px] text-slate-500">Best: {data.profile.longestStreak} days</p>
                 </div>
-                <Flame className="h-6 w-6 text-amber-500" />
+                <Flame className="h-6 w-6 shrink-0 text-amber-500" />
               </CardBody>
             </Card>
             <Card>
-              <CardBody className="flex items-center justify-between py-3">
-                <div>
+              <CardBody className="flex items-center justify-between gap-3 py-3.5">
+                <div className="min-w-0">
                   <p className="text-xs text-slate-500 dark:text-slate-400">Weekly / Monthly</p>
                   <p className="text-xl font-bold text-slate-900 dark:text-white">
                     {data.totals.weeklyStudyMinutes}m <span className="text-xs font-normal text-slate-400">/ {data.totals.monthlyStudyMinutes}m</span>
                   </p>
                   <p className="text-[11px] text-slate-500">Consistency: {data.totals.weeklyConsistencyPercentage}%</p>
                 </div>
-                <Calendar className="h-6 w-6 text-emerald-500" />
+                <Calendar className="h-6 w-6 shrink-0 text-emerald-500" />
               </CardBody>
             </Card>
             <Card>
-              <CardBody className="flex items-center justify-between py-3">
-                <div>
+              <CardBody className="flex items-center justify-between gap-3 py-3.5">
+                <div className="min-w-0">
                   <p className="text-xs text-slate-500 dark:text-slate-400">Total Study / Days</p>
                   <p className="text-xl font-bold text-slate-900 dark:text-white">
                     {Math.round(data.totals.totalStudyMinutes / 60)}h {data.totals.totalStudyMinutes % 60}m
                   </p>
                   <p className="text-[11px] text-slate-500">{data.profile.totalActiveDays} active days</p>
                 </div>
-                <Trophy className="h-6 w-6 text-violet-500" />
+                <Trophy className="h-6 w-6 shrink-0 text-violet-500" />
               </CardBody>
             </Card>
           </div>
@@ -155,7 +155,7 @@ export function StudentStudyTrackingPage() {
                 }
               />
               <CardBody className="space-y-4">
-                <div className="grid grid-cols-7 gap-1.5 sm:grid-cols-10">
+                <div className="grid grid-cols-5 gap-1.5 sm:grid-cols-7 md:grid-cols-10">
                   {data.calendar.map((day) => {
                     const intensity =
                       day.goalMet
@@ -263,21 +263,21 @@ export function StudentStudyTrackingPage() {
                   <p className="py-4 text-xs text-slate-500">Enroll in a course and mark lessons completed to track progress.</p>
                 ) : (
                   data.courseProgress.map((cp) => (
-                    <div key={cp.courseId} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+                    <div key={cp.courseId} className="flex flex-col gap-2 py-2.5 text-sm sm:flex-row sm:items-center sm:justify-between sm:gap-3">
                       <div className="min-w-0 flex-1">
                         <p className="truncate font-medium text-slate-900 dark:text-white">{cp.courseTitle}</p>
                         <p className="text-xs text-slate-500">
                           {cp.completedItems}/{cp.totalItems} items · {cp.watchedMinutes}m watched
                         </p>
                       </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <div className="h-2 w-24 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                      <div className="flex w-full items-center gap-2 sm:w-auto sm:shrink-0">
+                        <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100 sm:w-24 sm:flex-none dark:bg-slate-800">
                           <div
                             className="h-full rounded-full bg-indigo-600"
                             style={{ width: `${Math.min(100, cp.completionPercentage)}%` }}
                           />
                         </div>
-                        <span className="w-10 text-right text-xs font-semibold">{cp.completionPercentage}%</span>
+                        <span className="w-10 shrink-0 text-right text-xs font-semibold">{cp.completionPercentage}%</span>
                       </div>
                     </div>
                   ))

@@ -277,8 +277,8 @@ export function CoursePracticePanel({ courseId }: { courseId: string }) {
                   key={item.questionId}
                   className="space-y-2 rounded-xl border border-slate-200 p-3.5 text-sm dark:border-slate-800"
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <p className="font-medium text-slate-900 dark:text-white">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <p className="min-w-0 font-medium text-slate-900 dark:text-white">
                       <span className="mr-1.5 font-mono text-xs font-bold text-indigo-600">
                         Q{item.questionNo}.
                       </span>
@@ -455,17 +455,8 @@ export function CoursePracticePanel({ courseId }: { courseId: string }) {
               )}
             </div>
 
-            <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={currentIdx === 0}
-                onClick={() => setCurrentIdx((i) => Math.max(0, i - 1))}
-                leftIcon={<ChevronLeft className="h-4 w-4" />}
-              >
-                Prev
-              </Button>
-              <div className="flex flex-wrap justify-center gap-1">
+            <div className="flex flex-col gap-3 border-t border-slate-100 pt-3 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800">
+              <div className="flex flex-wrap justify-center gap-1 sm:order-2">
                 {activeSession.items.map((it, idx) => {
                   const ans = answers[it.questionId];
                   const answered = Boolean(
@@ -480,10 +471,10 @@ export function CoursePracticePanel({ courseId }: { courseId: string }) {
                       onClick={() => setCurrentIdx(idx)}
                       className={
                         idx === currentIdx
-                          ? 'h-7 w-7 cursor-pointer rounded-md bg-indigo-600 text-xs font-bold text-white'
+                          ? 'h-8 w-8 cursor-pointer rounded-md bg-indigo-600 text-xs font-bold text-white sm:h-7 sm:w-7'
                           : answered
-                            ? 'h-7 w-7 cursor-pointer rounded-md bg-emerald-100 text-xs font-bold text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-                            : 'h-7 w-7 cursor-pointer rounded-md border border-slate-200 text-xs text-slate-600 dark:border-slate-700 dark:text-slate-300'
+                            ? 'h-8 w-8 cursor-pointer rounded-md bg-emerald-100 text-xs font-bold text-emerald-800 sm:h-7 sm:w-7 dark:bg-emerald-950/60 dark:text-emerald-300'
+                            : 'h-8 w-8 cursor-pointer rounded-md border border-slate-200 text-xs text-slate-600 sm:h-7 sm:w-7 dark:border-slate-700 dark:text-slate-300'
                       }
                     >
                       {it.questionNo}
@@ -491,25 +482,39 @@ export function CoursePracticePanel({ courseId }: { courseId: string }) {
                   );
                 })}
               </div>
-              {currentIdx < activeSession.items.length - 1 ? (
+              <div className="flex items-center justify-between gap-2 sm:contents">
                 <Button
                   size="sm"
                   variant="outline"
-                  onClick={() => setCurrentIdx((i) => Math.min(activeSession.items.length - 1, i + 1))}
-                  rightIcon={<ChevronRight className="h-4 w-4" />}
+                  className="sm:order-1"
+                  disabled={currentIdx === 0}
+                  onClick={() => setCurrentIdx((i) => Math.max(0, i - 1))}
+                  leftIcon={<ChevronLeft className="h-4 w-4" />}
                 >
-                  Next
+                  Prev
                 </Button>
-              ) : (
-                <Button
-                  size="sm"
-                  isLoading={submitMutation.isPending}
-                  onClick={() => submitMutation.mutate()}
-                  rightIcon={<Clock className="h-4 w-4" />}
-                >
-                  Finish
-                </Button>
-              )}
+                {currentIdx < activeSession.items.length - 1 ? (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="sm:order-3"
+                    onClick={() => setCurrentIdx((i) => Math.min(activeSession.items.length - 1, i + 1))}
+                    rightIcon={<ChevronRight className="h-4 w-4" />}
+                  >
+                    Next
+                  </Button>
+                ) : (
+                  <Button
+                    size="sm"
+                    className="sm:order-3"
+                    isLoading={submitMutation.isPending}
+                    onClick={() => submitMutation.mutate()}
+                    rightIcon={<Clock className="h-4 w-4" />}
+                  >
+                    Finish
+                  </Button>
+                )}
+              </div>
             </div>
           </div>
         ) : null}

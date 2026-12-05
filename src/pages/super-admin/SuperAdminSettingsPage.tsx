@@ -36,47 +36,56 @@ export function SuperAdminSettingsPage() {
           {(rulesQuery.data ?? []).map((rule) => {
             const d = { ...rule, ...(drafts[rule.ruleKey] ?? {}) };
             return (
-              <div key={rule.ruleKey} className="grid grid-cols-1 items-center gap-3 py-3 sm:grid-cols-6">
-                <div className="sm:col-span-2">
+              <div key={rule.ruleKey} className="grid grid-cols-1 gap-3 py-4 sm:grid-cols-2 lg:grid-cols-12 lg:items-end">
+                <div className="min-w-0 sm:col-span-2 lg:col-span-4">
                   <p className="text-sm font-semibold">{rule.displayName}</p>
                   <p className="text-xs text-slate-500">{rule.description}</p>
                 </div>
-                <Input
-                  label="Points"
-                  type="number"
-                  value={d.points}
-                  onChange={(e) => setDrafts((p) => ({ ...p, [rule.ruleKey]: { ...p[rule.ruleKey], points: Number(e.target.value) } }))}
-                />
-                <Input
-                  label="Daily Cap (0=∞)"
-                  type="number"
-                  value={d.dailyCap}
-                  onChange={(e) => setDrafts((p) => ({ ...p, [rule.ruleKey]: { ...p[rule.ruleKey], dailyCap: Number(e.target.value) } }))}
-                />
-                <Input
-                  label="Cooldown (sec)"
-                  type="number"
-                  value={d.cooldownSeconds}
-                  onChange={(e) => setDrafts((p) => ({ ...p, [rule.ruleKey]: { ...p[rule.ruleKey], cooldownSeconds: Number(e.target.value) } }))}
-                />
-                <Button
-                  size="xs"
-                  isLoading={saveMutation.isPending}
-                  onClick={() =>
-                    saveMutation.mutate({
-                      ruleKey: rule.ruleKey,
-                      payload: {
-                        points: Number(d.points),
-                        dailyCap: Number(d.dailyCap),
-                        cooldownSeconds: Number(d.cooldownSeconds),
-                        isActive: Boolean(d.isActive),
-                      },
-                    })
-                  }
-                  leftIcon={<Save className="h-3.5 w-3.5" />}
-                >
-                  Save
-                </Button>
+                <div className="lg:col-span-2">
+                  <Input
+                    label="Points"
+                    type="number"
+                    value={d.points}
+                    onChange={(e) => setDrafts((p) => ({ ...p, [rule.ruleKey]: { ...p[rule.ruleKey], points: Number(e.target.value) } }))}
+                  />
+                </div>
+                <div className="lg:col-span-2">
+                  <Input
+                    label="Daily Cap (0=∞)"
+                    type="number"
+                    value={d.dailyCap}
+                    onChange={(e) => setDrafts((p) => ({ ...p, [rule.ruleKey]: { ...p[rule.ruleKey], dailyCap: Number(e.target.value) } }))}
+                  />
+                </div>
+                <div className="lg:col-span-2">
+                  <Input
+                    label="Cooldown (sec)"
+                    type="number"
+                    value={d.cooldownSeconds}
+                    onChange={(e) => setDrafts((p) => ({ ...p, [rule.ruleKey]: { ...p[rule.ruleKey], cooldownSeconds: Number(e.target.value) } }))}
+                  />
+                </div>
+                <div className="lg:col-span-2">
+                  <Button
+                    size="md"
+                    className="w-full"
+                    isLoading={saveMutation.isPending}
+                    onClick={() =>
+                      saveMutation.mutate({
+                        ruleKey: rule.ruleKey,
+                        payload: {
+                          points: Number(d.points),
+                          dailyCap: Number(d.dailyCap),
+                          cooldownSeconds: Number(d.cooldownSeconds),
+                          isActive: Boolean(d.isActive),
+                        },
+                      })
+                    }
+                    leftIcon={<Save className="h-3.5 w-3.5" />}
+                  >
+                    Save
+                  </Button>
+                </div>
               </div>
             );
           })}

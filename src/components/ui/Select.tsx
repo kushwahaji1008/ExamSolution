@@ -20,7 +20,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
     const selectId = id ?? generatedId;
 
     return (
-      <div className="w-full space-y-1.5">
+      <div className="min-w-0 w-full space-y-1.5">
         {label && (
           <label
             htmlFor={selectId}
@@ -35,7 +35,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
             id={selectId}
             aria-invalid={Boolean(error)}
             className={cn(
-              'h-10 w-full appearance-none rounded-xl border border-slate-200 bg-white pr-9 pl-3.5 text-sm text-slate-900 transition-colors focus:border-indigo-500 focus:outline-none focus:ring-3 focus:ring-indigo-500/15 disabled:cursor-not-allowed disabled:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100',
+              'h-10 w-full min-w-0 appearance-none rounded-xl border border-slate-200 bg-white pr-9 pl-3.5 text-base text-slate-900 transition-colors focus:border-indigo-500 focus:outline-none focus:ring-3 focus:ring-indigo-500/15 disabled:cursor-not-allowed disabled:bg-slate-50 sm:text-sm dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100',
               error && 'border-rose-500 focus:border-rose-500 focus:ring-rose-500/15',
               className,
             )}

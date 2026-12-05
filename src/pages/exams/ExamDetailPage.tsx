@@ -201,7 +201,12 @@ export function ExamDetailPage() {
                 </Link>
               ) : hasExamAccess ? (
                 schedule.isBeforeStart ? (
-                  <Button disabled variant="outline" leftIcon={<Lock className="h-4 w-4" />}>
+                  <Button
+                    disabled
+                    variant="outline"
+                    className="max-w-full whitespace-normal text-left sm:whitespace-nowrap"
+                    leftIcon={<Lock className="h-4 w-4 shrink-0" />}
+                  >
                     Locked Until {exam.scheduledStartTime ? formatDate(exam.scheduledStartTime, true) : 'Start'}
                   </Button>
                 ) : (
@@ -220,9 +225,12 @@ export function ExamDetailPage() {
                   </Button>
                 </Link>
               ) : linkedSeries[0] ? (
-                <Link to={`/exams/series/${linkedSeries[0].seriesId}`}>
-                  <Button leftIcon={<Layers className="h-4 w-4" />}>
-                    Open {linkedSeries[0].title} to Enroll
+                <Link to={`/exams/series/${linkedSeries[0].seriesId}`} className="max-w-full">
+                  <Button
+                    className="max-w-full whitespace-normal text-left sm:whitespace-nowrap"
+                    leftIcon={<Layers className="h-4 w-4 shrink-0" />}
+                  >
+                    Open Series to Enroll
                   </Button>
                 </Link>
               ) : (
@@ -480,38 +488,38 @@ export function ExamDetailPage() {
           <Card>
             <CardHeader title="Metadata & Rules" />
             <CardBody className="space-y-3 text-sm">
-              <div className="flex justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-slate-500">Exam ID</span>
                 <span className="font-mono font-semibold">{exam.examId}</span>
               </div>
-              <div className="flex justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-slate-500">Status</span>
                 <Badge variant={exam.status === ExamStatus.Active ? 'success' : 'primary'}>
                   {ExamStatus[exam.status]}
                 </Badge>
               </div>
-              <div className="flex justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-slate-500">Type</span>
                 <span className="font-medium">{ExamType[exam.type]}</span>
               </div>
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-slate-500">Attempts Policy</span>
                 <Badge variant="neutral">Single Attempt Only</Badge>
               </div>
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-slate-500">Access Model</span>
                 <span className="font-medium">
                   {exam.courseId ? `Course (${exam.courseId})` : 'Free / Exam Series'}
                 </span>
               </div>
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-slate-500">Answer Key</span>
                 <Badge variant={exam.hasAnswerKey ? 'success' : 'warning'}>
                   {exam.hasAnswerKey ? 'Uploaded' : 'Post-Exam Upload'}
                 </Badge>
               </div>
               {isStudent && accessDetail && (
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-slate-500">Access Status</span>
                   {hasExamAccess ? (
                     <Badge variant="success">
@@ -526,7 +534,7 @@ export function ExamDetailPage() {
                   )}
                 </div>
               )}
-              <div className="flex justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-slate-500">Negative Marking</span>
                 <span className="font-medium">
                   {exam.grading.enableNegativeMarking
@@ -534,13 +542,13 @@ export function ExamDetailPage() {
                     : 'Disabled'}
                 </span>
               </div>
-              <div className="flex justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-slate-500">Tab Switch Alerts</span>
                 <span className="font-medium">
                   {exam.settings.preventTabSwitch ? 'Enabled' : 'Off'}
                 </span>
               </div>
-              <div className="flex justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-slate-500">Version</span>
                 <span className="font-mono">{exam.version}</span>
               </div>

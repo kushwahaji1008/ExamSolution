@@ -437,8 +437,8 @@ export function VideoCoursePlayerPage() {
             ) : (
               chapters.map((ch, idx) => (
                 <div key={ch.id} className="space-y-2 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="text-sm font-bold text-slate-900 dark:text-white">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="min-w-0 text-sm font-bold text-slate-900 dark:text-white">
                       {idx + 1}. {ch.title}
                     </p>
                     {staff && (

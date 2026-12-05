@@ -94,36 +94,36 @@ export function LandingPage() {
       <PublicHeader />
 
       <main>
-        <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-20 lg:px-8">
+        <section className="mx-auto max-w-7xl px-3 py-10 sm:px-6 sm:py-16 lg:px-8 lg:py-20">
           <div className="mx-auto max-w-3xl text-center">
-            <Badge variant="primary" className="mb-4 px-3 py-1">
+            <Badge variant="primary" className="mb-4 max-w-full whitespace-normal px-3 py-1 text-center">
               Unified Assessment, Proctoring &amp; Learning Platform
             </Badge>
-            <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 sm:text-5xl dark:text-white">
+            <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-4xl lg:text-5xl dark:text-white">
               Deliver secure exams, courses, exam series, and verified ranks at scale.
             </h1>
-            <p className="mt-4 text-base leading-relaxed text-slate-600 sm:text-lg dark:text-slate-400">
+            <p className="mt-4 text-sm leading-relaxed text-slate-600 sm:text-lg dark:text-slate-400">
               Built for universities, academies, and competitive exam aspirants—combining structured
               courses, exam series bundles, AI-assisted proctoring, real-time Top 15 rankings, and instant verification.
             </p>
-            <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-              <Link to="/register">
-                <Button size="lg" rightIcon={<ArrowRight className="h-4 w-4" />}>
+            <div className="mt-7 flex flex-col items-stretch justify-center gap-2.5 sm:mt-8 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
+              <Link to="/register" className="w-full sm:w-auto">
+                <Button size="lg" className="w-full sm:w-auto" rightIcon={<ArrowRight className="h-4 w-4" />}>
                   Create Free Account
                 </Button>
               </Link>
-              <Link to="/courses">
-                <Button variant="outline" size="lg" leftIcon={<BookOpen className="h-4 w-4" />}>
+              <Link to="/courses" className="w-full sm:w-auto">
+                <Button variant="outline" size="lg" className="w-full sm:w-auto" leftIcon={<BookOpen className="h-4 w-4" />}>
                   Browse Courses
                 </Button>
               </Link>
-              <Link to="/exams">
-                <Button variant="outline" size="lg" leftIcon={<Layers className="h-4 w-4" />}>
+              <Link to="/exams" className="w-full sm:w-auto">
+                <Button variant="outline" size="lg" className="w-full sm:w-auto" leftIcon={<Layers className="h-4 w-4" />}>
                   Explore Exam Series
                 </Button>
               </Link>
-              <Link to="/contact">
-                <Button variant="ghost" size="lg" leftIcon={<HelpCircle className="h-4 w-4" />}>
+              <Link to="/contact" className="w-full sm:w-auto">
+                <Button variant="ghost" size="lg" className="w-full sm:w-auto" leftIcon={<HelpCircle className="h-4 w-4" />}>
                   Need Help / Request Course
                 </Button>
               </Link>
@@ -169,11 +169,11 @@ export function LandingPage() {
         </section>
 
         {(featuredCourses.length > 0 || series.length > 0) && (
-          <section className="border-t border-slate-200/80 bg-white py-14 dark:border-slate-800 dark:bg-slate-900/60">
-            <div className="mx-auto max-w-7xl space-y-12 px-4 sm:px-6 lg:px-8">
+          <section className="border-t border-slate-200/80 bg-white py-12 sm:py-14 dark:border-slate-800 dark:bg-slate-900/60">
+            <div className="mx-auto max-w-7xl space-y-12 px-3 sm:px-6 lg:px-8">
               {featuredCourses.length > 0 && (
                 <div>
-                  <div className="mb-6 flex items-center justify-between">
+                  <div className="mb-6 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                       <h2 className="text-xl font-bold sm:text-2xl">Featured Courses</h2>
                       <p className="text-sm text-slate-500 dark:text-slate-400">
@@ -184,7 +184,7 @@ export function LandingPage() {
                       Search all courses →
                     </Link>
                   </div>
-                  <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     {featuredCourses.map((course) => (
                       <Link key={course.courseId} to={`/courses/${course.courseId}`}>
                         <Card className="flex h-full flex-col justify-between overflow-hidden transition-all hover:border-indigo-300 dark:hover:border-indigo-700">
@@ -219,7 +219,7 @@ export function LandingPage() {
 
               {series.length > 0 && (
                 <div>
-                  <div className="mb-6 flex items-center justify-between">
+                  <div className="mb-6 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                     <div>
                       <h2 className="text-xl font-bold sm:text-2xl">Exam Series Bundles</h2>
                       <p className="text-sm text-slate-500 dark:text-slate-400">
@@ -230,7 +230,7 @@ export function LandingPage() {
                       Search all exam series →
                     </Link>
                   </div>
-                  <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     {series.slice(0, 3).map((item) => (
                       <Link key={item.seriesId} to={`/exams/series/${item.seriesId}`}>
                         <Card className="h-full overflow-hidden transition-all hover:border-indigo-300 dark:hover:border-indigo-700">
@@ -267,7 +267,7 @@ export function LandingPage() {
         )}
 
         {/* FAQ & Request CTA Section for Search Engine & Student Discovery */}
-        <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
+        <section className="mx-auto max-w-7xl px-3 py-12 sm:px-6 sm:py-14 lg:px-8">
           <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
             <div>
               <h2 className="text-xl font-bold sm:text-2xl">Frequently Asked Questions</h2>
@@ -281,7 +281,7 @@ export function LandingPage() {
               </Button>
             </Link>
           </div>
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {faqItems.map((faq) => (
               <Card key={faq.q}>
                 <CardBody>

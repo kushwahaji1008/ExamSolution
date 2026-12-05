@@ -115,13 +115,13 @@ export function LiveClassesPage() {
       ) : (
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {list.map((lc) => (
-            <Card key={lc.id} className="overflow-hidden">
-              <div className="h-32 w-full overflow-hidden bg-slate-100 dark:bg-slate-800">
+            <Card key={lc.id} className="flex flex-col overflow-hidden">
+              <div className="h-32 w-full shrink-0 overflow-hidden bg-slate-100 dark:bg-slate-800">
                 <ThumbnailImage src={undefined} alt={lc.lessonId} kind="live" />
               </div>
-              <CardBody className="flex h-[calc(100%-8rem)] flex-col justify-between">
+              <CardBody className="flex flex-1 flex-col justify-between">
                 <div>
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <Badge variant={lc.status === LiveClassStatus.Live ? 'danger' : 'primary'}>
                       {lc.status === LiveClassStatus.Live ? 'LIVE NOW' : LiveClassStatus[lc.status]}
                     </Badge>
@@ -140,7 +140,7 @@ export function LiveClassesPage() {
                   </p>
                 </div>
 
-                <div className="mt-5 flex gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+                <div className="mt-5 flex flex-wrap gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
                   {staff && lc.status === LiveClassStatus.Scheduled && (
                     <Button
                       size="sm"

@@ -366,12 +366,13 @@ export function ContactUsPage() {
                     onChange={(e) => setMessage(e.target.value)}
                   />
 
-                  <div className="flex items-center justify-between gap-3">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <p className="text-xs text-slate-500">
                       Administrators review support tickets and course/series requests daily.
                     </p>
                     <Button
                       type="submit"
+                      className="w-full shrink-0 sm:w-auto"
                       disabled={!canSubmit}
                       isLoading={submitMutation.isPending}
                       leftIcon={<Send className="h-4 w-4" />}
@@ -445,7 +446,7 @@ export function ContactUsPage() {
                       </div>
                       <span className="text-xs text-slate-400">{formatDate(item.createdAt, true)}</span>
                     </div>
-                    <h4 className="mt-2 font-bold text-slate-900 dark:text-white">{item.subject}</h4>
+                    <h4 className="mt-2 break-words font-bold text-slate-900 dark:text-white">{item.subject}</h4>
                     {item.requestedItemTitle && (
                       <p className="mt-0.5 text-xs font-medium text-indigo-600 dark:text-indigo-400">
                         Requested: {item.requestedItemTitle}
@@ -532,8 +533,8 @@ export function ContactUsPage() {
                         Update / Reply
                       </Button>
                     </div>
-                    <h4 className="mt-2 font-bold text-slate-900 dark:text-white">{item.subject}</h4>
-                    <p className="text-xs text-slate-500">
+                    <h4 className="mt-2 break-words font-bold text-slate-900 dark:text-white">{item.subject}</h4>
+                    <p className="break-words text-xs text-slate-500">
                       From {item.fullName} ({item.email})
                       {item.phone ? ` · ${item.phone}` : ''}
                       {item.userId ? ` · User ID: ${item.userId}` : ''} · {formatDate(item.createdAt, true)}

@@ -320,27 +320,27 @@ export function AnalyticsPage() {
                 <Card>
                   <CardHeader title="Catalog & Wallet Health" description={`${adminAdv.totalQuestions} active bank questions`} />
                   <CardBody className="space-y-3 text-sm">
-                    <div className="flex justify-between">
+                    <div className="flex flex-wrap justify-between gap-2">
                       <span className="text-slate-500">Courses (Published / Total)</span>
                       <span className="font-semibold">{adminAdv.publishedCourses} / {adminAdv.totalCourses}</span>
                     </div>
-                    <div className="flex justify-between">
+                    <div className="flex flex-wrap justify-between gap-2">
                       <span className="text-slate-500">Exam Series</span>
                       <span className="font-semibold">{adminAdv.totalSeries}</span>
                     </div>
-                    <div className="flex justify-between">
+                    <div className="flex flex-wrap justify-between gap-2">
                       <span className="text-slate-500">Exams (Active / Total)</span>
                       <span className="font-semibold">{adminAdv.activeExams} / {adminAdv.totalExams}</span>
                     </div>
-                    <div className="flex justify-between">
+                    <div className="flex flex-wrap justify-between gap-2">
                       <span className="text-slate-500">Paid + Active Enrollments</span>
                       <span className="font-semibold">{adminAdv.totalEnrollments}</span>
                     </div>
-                    <div className="flex justify-between">
+                    <div className="flex flex-wrap justify-between gap-2">
                       <span className="text-slate-500">Wallet Credits Issued</span>
                       <span className="font-semibold text-emerald-600">{formatCoins(adminAdv.totalWalletCredits)}</span>
                     </div>
-                    <div className="flex justify-between">
+                    <div className="flex flex-wrap justify-between gap-2">
                       <span className="text-slate-500">Wallet Coins Spent</span>
                       <span className="font-semibold text-indigo-600">{formatCoins(adminAdv.totalWalletDebits)}</span>
                     </div>
@@ -380,7 +380,7 @@ export function AnalyticsPage() {
                     {adminAdv.teacherBreakdown.length === 0 ? (
                       <p className="p-5 text-sm text-slate-500">No teacher records found.</p>
                     ) : (
-                      <table className="w-full text-left text-xs">
+                      <table className="w-full min-w-[520px] text-left text-xs">
                         <thead className="border-b border-slate-100 bg-slate-50 text-slate-500 dark:border-slate-800 dark:bg-slate-800/60">
                           <tr>
                             <th className="px-4 py-2.5">Teacher</th>
@@ -419,8 +419,8 @@ export function AnalyticsPage() {
                     <div className="space-y-2">
                       <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Courses</p>
                       {adminAdv.topCourses.slice(0, 5).map((c) => (
-                        <div key={c.courseId} className="flex items-center justify-between text-xs">
-                          <span className="truncate font-medium text-slate-800 dark:text-slate-200">
+                        <div key={c.courseId} className="flex items-center justify-between gap-2 text-xs">
+                          <span className="min-w-0 truncate font-medium text-slate-800 dark:text-slate-200">
                             <span className="mr-1.5 font-mono text-indigo-600">{c.courseId}</span>
                             {c.title}
                           </span>
@@ -433,8 +433,8 @@ export function AnalyticsPage() {
                     <div className="space-y-2 border-t border-slate-100 pt-3 dark:border-slate-800">
                       <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Exam Series</p>
                       {adminAdv.topSeries.slice(0, 5).map((s) => (
-                        <div key={s.seriesId} className="flex items-center justify-between text-xs">
-                          <span className="truncate font-medium text-slate-800 dark:text-slate-200">
+                        <div key={s.seriesId} className="flex items-center justify-between gap-2 text-xs">
+                          <span className="min-w-0 truncate font-medium text-slate-800 dark:text-slate-200">
                             <span className="mr-1.5 font-mono text-sky-600">{s.seriesId}</span>
                             {s.title}
                           </span>
@@ -545,7 +545,7 @@ export function AnalyticsPage() {
             title="Deep-Dive Exam Analytics"
             description="Section accuracy, 9-digit question difficulty, attempt funnel, and proctoring telemetry"
             action={
-              <div className="w-64">
+              <div className="w-full sm:w-64">
                 <Select
                   value={activeExamId}
                   onChange={(e) => setSelectedExamId(e.target.value)}
@@ -643,7 +643,7 @@ export function AnalyticsPage() {
                     <p className="text-xs text-slate-500">No question evaluations recorded for this exam yet.</p>
                   ) : (
                     <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
-                      <table className="w-full text-left text-xs">
+                      <table className="w-full min-w-[680px] text-left text-xs">
                         <thead className="border-b border-slate-200 bg-slate-50 text-slate-500 dark:border-slate-800 dark:bg-slate-800/60">
                           <tr>
                             <th className="px-3.5 py-2.5">Question ID</th>

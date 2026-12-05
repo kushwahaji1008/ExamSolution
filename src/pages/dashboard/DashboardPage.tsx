@@ -385,7 +385,7 @@ export function DashboardPage() {
                   <Link
                     key={exam.examId}
                     to={`/exams/${exam.examId}`}
-                    className="flex items-center justify-between gap-4 px-5 py-3.5 transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/40"
+                    className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 transition-colors hover:bg-slate-50 sm:flex-nowrap sm:px-5 dark:hover:bg-slate-800/40"
                   >
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
@@ -414,7 +414,7 @@ export function DashboardPage() {
                 <Link
                   key={series.seriesId}
                   to={`/exams/series/${series.seriesId}`}
-                  className="flex items-center justify-between gap-4 px-5 py-3.5 transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/40"
+                  className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 transition-colors hover:bg-slate-50 sm:flex-nowrap sm:px-5 dark:hover:bg-slate-800/40"
                 >
                   <div className="min-w-0">
                     <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
@@ -454,7 +454,7 @@ export function DashboardPage() {
               </div>
             ) : (
               notifications.map((n) => (
-                <div key={n.id} className="flex items-start justify-between gap-3 px-5 py-3.5">
+                <div key={n.id} className="flex items-start justify-between gap-3 px-4 py-3.5 sm:px-5">
                   <div className="min-w-0">
                     <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
                       {n.title}

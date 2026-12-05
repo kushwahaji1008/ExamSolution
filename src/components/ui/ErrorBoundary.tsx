@@ -28,8 +28,8 @@ export class ErrorBoundary extends Component<Props, State> {
   public render() {
     if (this.state.hasError) {
       return (
-        <div className="flex min-h-screen items-center justify-center bg-slate-50 p-6 dark:bg-slate-950">
-          <div className="max-w-md rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-lg dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex min-h-dvh items-center justify-center bg-slate-50 p-4 sm:p-6 dark:bg-slate-950">
+          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 text-center shadow-lg sm:p-8 dark:border-slate-800 dark:bg-slate-900">
             <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400">
               <AlertOctagon className="h-6 w-6" />
             </div>

@@ -27,6 +27,7 @@ export function Pagination({ page, totalPages, totalRecords, onPageChange }: Pag
         <Button
           variant="outline"
           size="xs"
+          className="h-9 px-3 sm:h-7 sm:px-2.5"
           disabled={page <= 1}
           onClick={() => onPageChange(page - 1)}
           leftIcon={<ChevronLeft className="h-3.5 w-3.5" />}
@@ -36,6 +37,7 @@ export function Pagination({ page, totalPages, totalRecords, onPageChange }: Pag
         <Button
           variant="outline"
           size="xs"
+          className="h-9 px-3 sm:h-7 sm:px-2.5"
           disabled={page >= totalPages}
           onClick={() => onPageChange(page + 1)}
           rightIcon={<ChevronRight className="h-3.5 w-3.5" />}

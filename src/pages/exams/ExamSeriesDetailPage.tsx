@@ -324,7 +324,7 @@ export function ExamSeriesDetailPage() {
               text={series.description}
               fallback="Structured exam series featuring curated mock tests and assessments."
             />
-            <div className="flex items-center justify-between border-t border-slate-100 pt-3 text-sm dark:border-slate-800">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-sm dark:border-slate-800">
               <span className="text-slate-500 dark:text-slate-400">Series Access Fee</span>
               <span className="text-base font-bold text-indigo-600 dark:text-indigo-400">
                 {formatCoins(effectivePrice)}
@@ -470,7 +470,7 @@ export function ExamSeriesDetailPage() {
                   </div>
                 </div>
 
-                <div className="flex shrink-0 items-center justify-end gap-2">
+                <div className="flex w-full shrink-0 flex-wrap items-center justify-end gap-2 sm:w-auto">
                   {canManageSeries && (
                     <Button
                       size="xs"

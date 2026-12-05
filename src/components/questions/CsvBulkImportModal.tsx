@@ -390,7 +390,7 @@ export function CsvBulkImportModal({
               </p>
             </div>
           </div>
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
             <Button
               type="button"
               size="sm"
@@ -686,8 +686,8 @@ export function CsvBulkImportModal({
             </div>
 
             {result.errors.length > 0 && (
-              <div className="max-h-52 overflow-y-auto rounded-lg border border-rose-200 bg-white dark:border-rose-900/50 dark:bg-slate-950">
-                <table className="min-w-full divide-y divide-rose-100 text-left text-xs dark:divide-rose-900/40">
+              <div className="max-h-52 overflow-auto rounded-lg border border-rose-200 bg-white dark:border-rose-900/50 dark:bg-slate-950">
+                <table className="min-w-[460px] w-full divide-y divide-rose-100 text-left text-xs dark:divide-rose-900/40">
                   <thead className="bg-rose-50/80 dark:bg-rose-950/40">
                     <tr>
                       <th className="px-3 py-2 font-semibold text-rose-800 dark:text-rose-200">CSV Row</th>

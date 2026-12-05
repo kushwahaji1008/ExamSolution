@@ -66,9 +66,9 @@ export function StudentLeaderboardPage() {
       />
 
       {myPts && (
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Card>
-            <CardBody className="py-3">
+            <CardBody className="py-3.5">
               <p className="text-xs text-slate-500">Weekly Points ({myPts.weekKey})</p>
               <p className="text-xl font-bold text-indigo-600 dark:text-indigo-400">{myPts.weeklyPoints} pts</p>
               <p className="text-[11px] text-slate-400">
@@ -105,7 +105,7 @@ export function StudentLeaderboardPage() {
         <CardHeader
           title="Standings"
           action={
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
               <Tabs
                 activeTab={period}
                 onChange={(k) => {
@@ -118,29 +118,33 @@ export function StudentLeaderboardPage() {
                   { id: 'Overall', label: 'Overall' },
                 ]}
               />
-              <Select
-                value={scope}
-                onChange={(e) => {
-                  const next = e.target.value as 'Global' | 'Course' | 'ExamSeries';
-                  setScope(next);
-                  setScopeId('');
-                  setPage(1);
-                }}
-                options={[
-                  { label: 'Global Platform', value: 'Global' },
-                  { label: 'By Course', value: 'Course' },
-                  { label: 'By Exam Series', value: 'ExamSeries' },
-                ]}
-              />
-              {scope !== 'Global' && (
+              <div className="w-full sm:w-44">
                 <Select
-                  value={scopeId}
+                  value={scope}
                   onChange={(e) => {
-                    setScopeId(e.target.value);
+                    const next = e.target.value as 'Global' | 'Course' | 'ExamSeries';
+                    setScope(next);
+                    setScopeId('');
                     setPage(1);
                   }}
-                  options={[{ label: `Select ${scope}...`, value: '' }, ...scopeOptions]}
+                  options={[
+                    { label: 'Global Platform', value: 'Global' },
+                    { label: 'By Course', value: 'Course' },
+                    { label: 'By Exam Series', value: 'ExamSeries' },
+                  ]}
                 />
+              </div>
+              {scope !== 'Global' && (
+                <div className="w-full sm:w-52">
+                  <Select
+                    value={scopeId}
+                    onChange={(e) => {
+                      setScopeId(e.target.value);
+                      setPage(1);
+                    }}
+                    options={[{ label: `Select ${scope}...`, value: '' }, ...scopeOptions]}
+                  />
+                </div>
               )}
             </div>
           }
@@ -220,12 +224,12 @@ export function StudentLeaderboardPage() {
           <CardHeader title="Points Transaction Ledger" description="Immutable server-side points audit trail" />
           <CardBody className="divide-y divide-slate-100 text-xs dark:divide-slate-800">
             {myPts.recentTransactions.map((tx) => (
-              <div key={tx.id} className="flex items-center justify-between gap-2 py-2">
-                <div>
+              <div key={tx.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                <div className="min-w-0">
                   <span className="font-semibold text-slate-800 dark:text-slate-200">{tx.ruleKey}</span>
                   <span className="ml-2 text-slate-400">({tx.referenceType})</span>
                 </div>
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2.5">
                   <Badge variant="success">+{tx.points} pts</Badge>
                   <span className="text-slate-400">{formatDate(tx.awardedAtUtc, true)}</span>
                 </div>

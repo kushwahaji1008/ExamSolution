@@ -218,20 +218,20 @@ export function NotificationsPage() {
                   key={n.id}
                   className={
                     n.isRead
-                      ? 'flex items-start justify-between gap-2.5 px-3.5 py-3 sm:gap-4 sm:px-5 sm:py-4'
-                      : 'flex items-start justify-between gap-2.5 bg-indigo-50/40 px-3.5 py-3 sm:gap-4 sm:px-5 sm:py-4 dark:bg-indigo-950/20'
+                      ? 'flex flex-col gap-2.5 px-3.5 py-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4 sm:px-5 sm:py-4'
+                      : 'flex flex-col gap-2.5 bg-indigo-50/40 px-3.5 py-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4 sm:px-5 sm:py-4 dark:bg-indigo-950/20'
                   }
                 >
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      {!n.isRead && <span className="h-2 w-2 rounded-full bg-indigo-600" />}
-                      <p className="text-sm font-semibold text-slate-900 dark:text-white">{n.title}</p>
+                      {!n.isRead && <span className="h-2 w-2 shrink-0 rounded-full bg-indigo-600" />}
+                      <p className="break-words text-sm font-semibold text-slate-900 dark:text-white">{n.title}</p>
                       <Badge variant="neutral">{NotificationCategory[n.category]}</Badge>
                     </div>
-                    <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{n.message}</p>
+                    <p className="mt-1 break-words text-sm text-slate-600 dark:text-slate-300">{n.message}</p>
                     <p className="mt-1 text-xs text-slate-400">{formatRelativeTime(n.createdAt)}</p>
                   </div>
-                  <div className="flex shrink-0 items-center gap-1">
+                  <div className="flex shrink-0 items-center justify-end gap-1">
                     {!n.isRead && (
                       <Button
                         size="xs"
@@ -386,7 +386,7 @@ export function NotificationsPage() {
             error={composeForm.formState.errors.message?.message}
             {...composeForm.register('message')}
           />
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Select
               label="Type"
               options={[

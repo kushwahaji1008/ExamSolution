@@ -20,7 +20,7 @@ export function Tabs<T extends string = string>({ tabs, activeTab, onChange, cla
     <div
       role="tablist"
       className={cn(
-        'flex items-center gap-1 overflow-x-auto rounded-xl border border-slate-200 bg-slate-100/80 p-1 dark:border-slate-800 dark:bg-slate-900',
+        'flex max-w-full min-w-0 items-center gap-1 overflow-x-auto rounded-xl border border-slate-200 bg-slate-100/80 p-1 dark:border-slate-800 dark:bg-slate-900',
         className,
       )}
     >
@@ -34,7 +34,7 @@ export function Tabs<T extends string = string>({ tabs, activeTab, onChange, cla
             aria-selected={isActive}
             onClick={() => onChange(tab.id)}
             className={cn(
-              'inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-all sm:gap-2 sm:px-3.5 sm:py-2 sm:text-sm',
+              'inline-flex min-h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all sm:gap-2 sm:px-3.5 sm:py-2 sm:text-sm',
               isActive
                 ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-800 dark:text-white'
                 : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200',

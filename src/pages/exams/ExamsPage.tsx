@@ -418,7 +418,7 @@ export function ExamsPage() {
                   </Link>
                   <CardBody className="flex flex-1 flex-col justify-between">
                     <div>
-                      <div className="flex items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <Badge variant="info">{series.seriesId}</Badge>
                           {staff && (
@@ -445,7 +445,7 @@ export function ExamsPage() {
                         </h3>
                       </Link>
 
-                      <p className="mt-1.5 hidden text-sm text-slate-600 sm:line-clamp-2 dark:text-slate-400">
+                      <p className="mt-1.5 line-clamp-2 text-sm text-slate-600 dark:text-slate-400">
                         {series.description || 'Structured multi-exam assessment track.'}
                       </p>
 
@@ -573,7 +573,7 @@ export function ExamsPage() {
                     </h3>
                   </Link>
 
-                  <p className="mt-1.5 hidden text-sm text-slate-600 sm:line-clamp-2 dark:text-slate-400">
+                  <p className="mt-1.5 line-clamp-2 text-sm text-slate-600 dark:text-slate-400">
                     {exam.description || 'Assessment ready for Course or Exam Series linking.'}
                   </p>
 
@@ -595,7 +595,7 @@ export function ExamsPage() {
                   </div>
                 </div>
 
-                <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-3 dark:border-slate-800">
+                <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
                   <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
                     <Badge variant={exam.courseId ? 'info' : 'warning'}>
                       {exam.courseId ? `Course: ${exam.courseId}` : 'Link to Course / Series'}

@@ -606,15 +606,15 @@ export function CourseDetailPage() {
                             return (
                               <div
                                 key={item.id}
-                                className="flex items-center justify-between gap-3 px-4 py-3 text-sm"
+                                className="flex flex-col items-start justify-between gap-2.5 px-4 py-3 text-sm sm:flex-row sm:items-center sm:gap-3"
                               >
-                                <div className="flex min-w-0 items-center gap-3">
+                                <div className="flex min-w-0 w-full items-center gap-3 sm:w-auto">
                                   {item.type === CurriculumType.Video ? (
                                     <PlayCircle className="h-4 w-4 shrink-0 text-indigo-600" />
                                   ) : (
                                     <FileText className="h-4 w-4 shrink-0 text-sky-600" />
                                   )}
-                                  <div className="min-w-0">
+                                  <div className="min-w-0 flex-1">
                                     <p className="truncate font-medium text-slate-900 dark:text-white">
                                       {item.title}
                                     </p>
@@ -626,7 +626,7 @@ export function CourseDetailPage() {
                                   </div>
                                 </div>
 
-                                <div className="flex items-center gap-2 shrink-0">
+                                <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:shrink-0">
                                   {item.isFreePreview && <Badge variant="info">Preview</Badge>}
                                   {hasAccess && !staff && (() => {
                                     const completed = (courseProgressQuery.data?.completedItemIds ?? []).includes(item.id);
@@ -732,13 +732,13 @@ export function CourseDetailPage() {
                     return (
                     <div
                       key={ex.examId}
-                      className="flex flex-wrap items-center justify-between gap-3 p-4"
+                      className="flex flex-col gap-3 p-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between"
                     >
-                      <div className="flex min-w-0 items-center gap-3">
-                        <div className="aspect-video w-32 shrink-0 overflow-hidden rounded-lg bg-slate-100 dark:bg-slate-800">
+                      <div className="flex min-w-0 flex-1 flex-col gap-3 sm:flex-row sm:items-center">
+                        <div className="aspect-video w-full shrink-0 overflow-hidden rounded-lg bg-slate-100 sm:w-32 dark:bg-slate-800">
                           <ThumbnailImage src={ex.thumbnailUrl} alt={ex.title} kind="exam" />
                         </div>
-                        <div className="min-w-0">
+                        <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-1.5">
                             <Badge variant="neutral">{ex.examId}</Badge>
                             {ex.settings?.requireProctoring && <Badge variant="warning">Proctored</Badge>}
@@ -763,7 +763,7 @@ export function CourseDetailPage() {
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center justify-end gap-2">
                         {staff && (
                           <Button
                             size="xs"
@@ -960,7 +960,7 @@ export function CourseDetailPage() {
             value={editThumbnailUrl}
             onChange={setEditThumbnailUrl}
           />
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Input
               label="Price (Coins)"
               type="number"
@@ -1040,7 +1040,7 @@ export function CourseDetailPage() {
             error={itemForm.formState.errors.title?.message}
             {...itemForm.register('title')}
           />
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Select
               label="Content Type"
               options={[

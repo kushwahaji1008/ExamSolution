@@ -147,7 +147,7 @@ export function ResultDetailPage() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Card>
           <CardBody>
             <p className="text-xs text-slate-500">Total Score</p>
@@ -194,7 +194,7 @@ export function ResultDetailPage() {
                 key={sec.sectionId || sec.sectionTitle}
                 className="space-y-2.5 rounded-xl border border-slate-200 p-4 dark:border-slate-800"
               >
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <p className="font-bold text-slate-900 dark:text-white">{sec.sectionTitle}</p>
                     <p className="text-xs text-slate-500">

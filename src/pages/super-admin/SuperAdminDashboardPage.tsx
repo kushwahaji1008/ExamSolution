@@ -39,45 +39,45 @@ export function SuperAdminDashboardPage() {
         <Skeleton className="h-44" />
       ) : data ? (
         <>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <Card>
-              <CardBody className="flex items-center justify-between py-3">
-                <div>
+              <CardBody className="flex items-center justify-between gap-3 py-3.5">
+                <div className="min-w-0">
                   <p className="text-xs text-slate-500">Global Online Now</p>
                   <p className="text-xl font-bold text-emerald-600">{data.live?.overview?.totalOnlineNow ?? 0}</p>
                   <p className="text-[11px] text-slate-500">Sockets: {data.signalRConnections?.activePresenceSockets ?? 0}</p>
                 </div>
-                <Activity className="h-6 w-6 text-emerald-500" />
+                <Activity className="h-6 w-6 shrink-0 text-emerald-500" />
               </CardBody>
             </Card>
             <Card>
-              <CardBody className="flex items-center justify-between py-3">
-                <div>
+              <CardBody className="flex items-center justify-between gap-3 py-3.5">
+                <div className="min-w-0">
                   <p className="text-xs text-slate-500">Registered Users</p>
                   <p className="text-xl font-bold text-slate-900 dark:text-white">{data.mongo?.usersCount ?? 0}</p>
                   <p className="text-[11px] text-slate-500">DAU: {data.live?.overview?.dau ?? 0} · MAU: {data.live?.overview?.mau ?? 0}</p>
                 </div>
-                <Users className="h-6 w-6 text-indigo-500" />
+                <Users className="h-6 w-6 shrink-0 text-indigo-500" />
               </CardBody>
             </Card>
             <Card>
-              <CardBody className="flex items-center justify-between py-3">
-                <div>
+              <CardBody className="flex items-center justify-between gap-3 py-3.5">
+                <div className="min-w-0">
                   <p className="text-xs text-slate-500">Teacher-Admin Links</p>
                   <p className="text-xl font-bold text-slate-900 dark:text-white">{data.connectionsSummary?.activeConnections ?? 0} Active</p>
                   <p className="text-[11px] text-slate-500">{data.connectionsSummary?.pendingConnections ?? 0} Pending</p>
                 </div>
-                <Link2 className="h-6 w-6 text-violet-500" />
+                <Link2 className="h-6 w-6 shrink-0 text-violet-500" />
               </CardBody>
             </Card>
             <Card>
-              <CardBody className="flex items-center justify-between py-3">
-                <div>
+              <CardBody className="flex items-center justify-between gap-3 py-3.5">
+                <div className="min-w-0">
                   <p className="text-xs text-slate-500">Host Process</p>
                   <p className="text-xl font-bold text-slate-900 dark:text-white">{data.processMemoryMb} MB</p>
                   <p className="text-[11px] text-slate-500">Up {formatDurationSeconds(data.uptimeSeconds)}</p>
                 </div>
-                <Cpu className="h-6 w-6 text-amber-500" />
+                <Cpu className="h-6 w-6 shrink-0 text-amber-500" />
               </CardBody>
             </Card>
           </div>

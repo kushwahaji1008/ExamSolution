@@ -691,23 +691,23 @@ export function ResultsPage() {
                   </div>
 
                   <div className="grid grid-cols-3 gap-2 sm:flex sm:items-center sm:gap-3">
-                    <div className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-center dark:border-slate-800 dark:bg-slate-900">
+                    <div className="rounded-xl border border-slate-200 bg-white px-2 py-2 text-center sm:px-3 dark:border-slate-800 dark:bg-slate-900">
                       <p className="text-base sm:text-lg font-bold text-indigo-600 dark:text-indigo-400">
                         {examSubmissionsQuery.data.exam.totalAttempts}
                       </p>
-                      <p className="text-[11px] text-slate-500">Attempted</p>
+                      <p className="text-[10px] sm:text-[11px] text-slate-500">Attempted</p>
                     </div>
-                    <div className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-center dark:border-slate-800 dark:bg-slate-900">
+                    <div className="rounded-xl border border-slate-200 bg-white px-2 py-2 text-center sm:px-3 dark:border-slate-800 dark:bg-slate-900">
                       <p className="text-base sm:text-lg font-bold text-emerald-600 dark:text-emerald-400">
                         {examSubmissionsQuery.data.exam.evaluatedCount}
                       </p>
-                      <p className="text-[11px] text-slate-500">Evaluated</p>
+                      <p className="text-[10px] sm:text-[11px] text-slate-500">Evaluated</p>
                     </div>
-                    <div className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-center dark:border-slate-800 dark:bg-slate-900">
+                    <div className="rounded-xl border border-slate-200 bg-white px-2 py-2 text-center sm:px-3 dark:border-slate-800 dark:bg-slate-900">
                       <p className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100">
                         {examSubmissionsQuery.data.exam.publishedCount}
                       </p>
-                      <p className="text-[11px] text-slate-500">Published</p>
+                      <p className="text-[10px] sm:text-[11px] text-slate-500">Published</p>
                     </div>
                   </div>
                 </div>
@@ -907,7 +907,7 @@ export function ResultsPage() {
                         </Badge>
                       </div>
 
-                      <div className="mt-2.5 flex items-center justify-between gap-2">
+                      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
                         {r.isAwaitingAnswerKey ? (
                           <span className="text-xs text-amber-700 dark:text-amber-300">Answer key pending</span>
                         ) : (

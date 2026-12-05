@@ -310,7 +310,7 @@ export function RankPage() {
                         Rank #{myRankBanner.rank} out of {myRankBanner.totalStudents} · Percentile {myRankBanner.percentile.toFixed(1)}%
                       </p>
                     </div>
-                    <div className="text-right">
+                    <div className="text-left sm:text-right">
                       <p className="text-sm font-bold text-slate-900 dark:text-white">
                         {myRankBanner.totalScore} / {myRankBanner.maxScore}
                       </p>
@@ -379,69 +379,113 @@ export function RankPage() {
                     description="No released results exist for this exam yet."
                   />
                 ) : (
-                  <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
-                    <table className="w-full text-left text-sm">
-                      <thead className="bg-slate-50 text-xs uppercase text-slate-500 dark:bg-slate-800/60 dark:text-slate-400">
-                        <tr>
-                          <th className="px-4 py-3">Rank</th>
-                          <th className="px-4 py-3">Student</th>
-                          <th className="px-4 py-3 text-right">Score</th>
-                          <th className="px-4 py-3 text-right">Accuracy</th>
-                          <th className="px-4 py-3 text-right">Status</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                        {leaderboardData!.leaderboard.map((row) => {
-                          const isSelf = row.userId === user?.userId;
-                          return (
-                            <tr
-                              key={row.resultId}
-                              className={
-                                isSelf
-                                  ? 'bg-indigo-50/70 font-medium dark:bg-indigo-950/30'
-                                  : 'hover:bg-slate-50/60 dark:hover:bg-slate-800/30'
-                              }
-                            >
-                              <td className="px-4 py-3 font-bold">
+                  <>
+                    {/* Mobile Leaderboard Cards */}
+                    <div className="space-y-2 md:hidden">
+                      {leaderboardData!.leaderboard.map((row) => {
+                        const isSelf = row.userId === user?.userId;
+                        return (
+                          <div
+                            key={row.resultId}
+                            className={`flex items-center justify-between gap-3 rounded-xl border p-3 ${
+                              isSelf
+                                ? 'border-indigo-300 bg-indigo-50/70 dark:border-indigo-700 dark:bg-indigo-950/30'
+                                : 'border-slate-200 dark:border-slate-800'
+                            }`}
+                          >
+                            <div className="flex min-w-0 items-center gap-2.5">
+                              <span className="w-7 shrink-0 font-mono text-sm font-bold text-slate-700 dark:text-slate-200">
                                 #{row.rank}
-                              </td>
-                              <td className="px-4 py-3">
-                                <div className="flex items-center gap-2.5">
-                                  <Avatar
-                                    name={row.studentName}
-                                    src={row.profilePicture}
-                                    size="sm"
-                                  />
-                                  <div className="min-w-0">
-                                    <div className="flex items-center gap-1.5">
-                                      <span className="truncate font-semibold text-slate-900 dark:text-white">
-                                        {row.studentName}
-                                      </span>
-                                      {isSelf && <Badge variant="primary">You</Badge>}
-                                    </div>
-                                    <p className="font-mono text-[11px] text-slate-500">
-                                      ID: {row.userId}
-                                    </p>
-                                  </div>
+                              </span>
+                              <Avatar name={row.studentName} src={row.profilePicture} size="sm" />
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-1.5">
+                                  <span className="truncate text-sm font-semibold text-slate-900 dark:text-white">
+                                    {row.studentName}
+                                  </span>
+                                  {isSelf && <Badge variant="primary">You</Badge>}
                                 </div>
-                              </td>
-                              <td className="px-4 py-3 text-right font-semibold">
-                                {row.totalScore} / {row.maxScore}
-                              </td>
-                              <td className="px-4 py-3 text-right font-semibold text-indigo-600 dark:text-indigo-400">
+                                <p className="font-mono text-[11px] text-slate-500">ID: {row.userId}</p>
+                              </div>
+                            </div>
+                            <div className="shrink-0 text-right">
+                              <p className="text-xs font-bold text-slate-900 dark:text-white">
+                                {row.totalScore}/{row.maxScore}
+                              </p>
+                              <p className="text-xs font-semibold text-indigo-600 dark:text-indigo-400">
                                 {row.percentage.toFixed(1)}%
-                              </td>
-                              <td className="px-4 py-3 text-right">
-                                <Badge variant={row.isPassed ? 'success' : 'neutral'}>
-                                  {row.isPassed ? 'Passed' : 'Evaluated'}
-                                </Badge>
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
+                              </p>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* Desktop/Tablet Table */}
+                    <div className="hidden overflow-x-auto rounded-xl border border-slate-200 md:block dark:border-slate-800">
+                      <table className="w-full min-w-[540px] text-left text-sm">
+                        <thead className="bg-slate-50 text-xs uppercase text-slate-500 dark:bg-slate-800/60 dark:text-slate-400">
+                          <tr>
+                            <th className="px-4 py-3">Rank</th>
+                            <th className="px-4 py-3">Student</th>
+                            <th className="px-4 py-3 text-right">Score</th>
+                            <th className="px-4 py-3 text-right">Accuracy</th>
+                            <th className="px-4 py-3 text-right">Status</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                          {leaderboardData!.leaderboard.map((row) => {
+                            const isSelf = row.userId === user?.userId;
+                            return (
+                              <tr
+                                key={row.resultId}
+                                className={
+                                  isSelf
+                                    ? 'bg-indigo-50/70 font-medium dark:bg-indigo-950/30'
+                                    : 'hover:bg-slate-50/60 dark:hover:bg-slate-800/30'
+                                }
+                              >
+                                <td className="px-4 py-3 font-bold">
+                                  #{row.rank}
+                                </td>
+                                <td className="px-4 py-3">
+                                  <div className="flex items-center gap-2.5">
+                                    <Avatar
+                                      name={row.studentName}
+                                      src={row.profilePicture}
+                                      size="sm"
+                                    />
+                                    <div className="min-w-0">
+                                      <div className="flex items-center gap-1.5">
+                                        <span className="truncate font-semibold text-slate-900 dark:text-white">
+                                          {row.studentName}
+                                        </span>
+                                        {isSelf && <Badge variant="primary">You</Badge>}
+                                      </div>
+                                      <p className="font-mono text-[11px] text-slate-500">
+                                        ID: {row.userId}
+                                      </p>
+                                    </div>
+                                  </div>
+                                </td>
+                                <td className="px-4 py-3 text-right font-semibold">
+                                  {row.totalScore} / {row.maxScore}
+                                </td>
+                                <td className="px-4 py-3 text-right font-semibold text-indigo-600 dark:text-indigo-400">
+                                  {row.percentage.toFixed(1)}%
+                                </td>
+                                <td className="px-4 py-3 text-right">
+                                  <Badge variant={row.isPassed ? 'success' : 'neutral'}>
+                                    {row.isPassed ? 'Passed' : 'Evaluated'}
+                                  </Badge>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </>
                 )}
               </CardBody>
             </Card>

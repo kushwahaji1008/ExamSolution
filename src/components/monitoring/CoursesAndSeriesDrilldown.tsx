@@ -110,7 +110,7 @@ export function CoursesAndSeriesDrilldown({ mode }: { mode: 'teacher' | 'admin' 
             <CardHeader
               title="Courses Overview"
               action={
-                <div className="w-64">
+                <div className="w-full sm:w-64">
                   <Input
                     placeholder="Filter courses..."
                     value={search}
@@ -127,7 +127,7 @@ export function CoursesAndSeriesDrilldown({ mode }: { mode: 'teacher' | 'admin' 
                 <EmptyState icon={<BookOpen className="h-6 w-6" />} title="No courses available" description="Connect with Teachers or create a course to track student progress." />
               ) : (
                 coursesQuery.data!.courses.map((c) => (
-                  <div key={c.courseId} className="flex items-center justify-between gap-3 py-3 text-sm">
+                  <div key={c.courseId} className="flex flex-col items-start justify-between gap-2.5 py-3 text-sm sm:flex-row sm:items-center sm:gap-3">
                     <div className="min-w-0">
                       <p className="truncate font-semibold text-slate-900 dark:text-white">{c.title}</p>
                       <p className="text-xs text-slate-500">
@@ -185,7 +185,7 @@ export function CoursesAndSeriesDrilldown({ mode }: { mode: 'teacher' | 'admin' 
           <CardHeader
             title="Exam Series Overview"
             action={
-              <div className="w-64">
+              <div className="w-full sm:w-64">
                 <Input
                   placeholder="Filter exam series..."
                   value={search}
@@ -202,7 +202,7 @@ export function CoursesAndSeriesDrilldown({ mode }: { mode: 'teacher' | 'admin' 
               <EmptyState icon={<Layers className="h-6 w-6" />} title="No exam series available" description="Connect with Teachers or create an exam series to track participation." />
             ) : (
               seriesQuery.data!.examSeries.map((s) => (
-                <div key={s.seriesId} className="flex items-center justify-between gap-3 py-3 text-sm">
+                <div key={s.seriesId} className="flex flex-col items-start justify-between gap-2.5 py-3 text-sm sm:flex-row sm:items-center sm:gap-3">
                   <div className="min-w-0">
                     <p className="truncate font-semibold text-slate-900 dark:text-white">{s.title}</p>
                     <p className="text-xs text-slate-500">

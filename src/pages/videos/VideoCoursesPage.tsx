@@ -162,7 +162,7 @@ export function VideoCoursesPage() {
                   <p className="mt-3 text-xs text-slate-500">By {vc.instructorName || 'Instructor'}</p>
                 </div>
 
-                <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-3 dark:border-slate-800">
+                <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
                   <div className="flex items-center gap-3 text-xs text-slate-500">
                     <span className="inline-flex items-center gap-1">
                       <Users className="h-3.5 w-3.5" />
@@ -228,7 +228,7 @@ export function VideoCoursesPage() {
             value={thumbnailUrl}
             onChange={setThumbnailUrl}
           />
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Select
               label="Category"
               value={category}

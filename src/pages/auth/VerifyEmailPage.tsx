@@ -123,7 +123,7 @@ export function VerifyEmailPage() {
           </Button>
         </form>
 
-        <div className="flex items-center justify-between pt-2 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 text-xs">
           <Button
             type="button"
             variant="ghost"

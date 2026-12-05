@@ -5,7 +5,7 @@ import { SeoHead } from '@/components/seo/SeoHead';
 
 export function NotFoundPage() {
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-slate-50 p-6 text-center dark:bg-slate-950">
+    <div className="flex min-h-dvh flex-col items-center justify-center bg-slate-50 p-4 text-center sm:p-6 dark:bg-slate-950">
       <SeoHead
         title="Page Not Found | ExamSolution"
         description="The requested page could not be found on ExamSolution."
@@ -18,7 +18,7 @@ export function NotFoundPage() {
       <p className="mt-2 max-w-md text-sm text-slate-500 dark:text-slate-400">
         The route you requested does not exist or has been moved.
       </p>
-      <div className="mt-6 flex gap-3">
+      <div className="mt-6 flex flex-wrap justify-center gap-3">
         <Link to="/dashboard">
           <Button>Go to Dashboard</Button>
         </Link>

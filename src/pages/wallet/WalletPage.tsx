@@ -222,11 +222,11 @@ export function WalletPage() {
               <>
                 <div className="rounded-2xl border border-amber-200/80 bg-gradient-to-br from-amber-50 via-white to-indigo-50/70 p-4 dark:border-amber-900/50 dark:from-amber-950/30 dark:via-slate-900 dark:to-indigo-950/30">
                   <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                    <div>
+                    <div className="min-w-0">
                       <p className="text-xs font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-300">
                         Your Personal Referral Code
                       </p>
-                      <p className="mt-1 font-mono text-2xl font-extrabold tracking-widest text-slate-900 dark:text-white">
+                      <p className="mt-1 break-all font-mono text-xl font-extrabold tracking-widest text-slate-900 sm:text-2xl dark:text-white">
                         {referralCode || 'Generating...'}
                       </p>
                     </div>
@@ -304,7 +304,7 @@ export function WalletPage() {
                     </div>
                   </form>
                 ) : referral?.referredByCode ? (
-                  <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-xs dark:border-emerald-900/50 dark:bg-emerald-950/30">
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-xs dark:border-emerald-900/50 dark:bg-emerald-950/30">
                     <div className="flex items-center gap-2 text-emerald-800 dark:text-emerald-200">
                       <CheckCircle2 className="h-4 w-4 shrink-0" />
                       <span>
@@ -401,8 +401,46 @@ export function WalletPage() {
             </div>
           ) : (
             <>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
+              {/* Mobile Transaction Passbook Cards */}
+              <div className="divide-y divide-slate-100 md:hidden dark:divide-slate-800">
+                {transactions.map((txn) => {
+                  const isCredit = txn.type.toUpperCase() === 'CREDIT';
+                  return (
+                    <div key={txn.id} className="space-y-1.5 p-3.5 text-xs">
+                      <div className="flex items-center justify-between gap-2">
+                        <Badge variant={isCredit ? 'success' : 'danger'}>
+                          {isCredit ? (
+                            <ArrowDownLeft className="h-3 w-3" />
+                          ) : (
+                            <ArrowUpRight className="h-3 w-3" />
+                          )}
+                          {isCredit ? 'Credit' : 'Spent'}
+                        </Badge>
+                        <span
+                          className={`text-sm font-bold ${
+                            isCredit
+                              ? 'text-emerald-600 dark:text-emerald-400'
+                              : 'text-rose-600 dark:text-rose-400'
+                          }`}
+                        >
+                          {isCredit ? '+' : '-'}
+                          {txn.amount.toLocaleString()} Coins
+                        </span>
+                      </div>
+                      <p className="font-medium text-slate-800 dark:text-slate-200">
+                        {txn.description || txn.sourceService}
+                      </p>
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+                        <span className="font-mono">{txn.referenceId || '—'}</span>
+                        <span>{formatDate(txn.timestamp, true)}</span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="hidden overflow-x-auto md:block">
+                <table className="w-full min-w-[600px] text-left text-sm">
                   <thead className="border-b border-slate-100 bg-slate-50/80 text-xs uppercase text-slate-500 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-400">
                     <tr>
                       <th className="px-4 py-3 font-semibold">Type</th>

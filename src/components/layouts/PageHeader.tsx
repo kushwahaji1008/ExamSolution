@@ -38,14 +38,14 @@ export function PageHeader({
       )}
       <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
         <div className="min-w-0">
-          <h1 className="text-lg font-bold tracking-tight text-slate-900 sm:text-2xl dark:text-white">
+          <h1 className="break-words text-lg font-bold tracking-tight text-slate-900 sm:text-2xl dark:text-white">
             {title}
           </h1>
           {description && (
             <p className="mt-0.5 text-xs text-slate-500 sm:mt-1 sm:text-sm dark:text-slate-400">{description}</p>
           )}
         </div>
-        {actions && <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">{actions}</div>}
+        {actions && <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 sm:gap-2.5">{actions}</div>}
       </div>
     </div>
   );

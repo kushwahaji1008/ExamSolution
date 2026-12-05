@@ -50,7 +50,7 @@ export function ThumbnailField({
 
   return (
     <div className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-800/40">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">{label}</span>
         <span className="text-[11px] text-slate-400">
           {value?.trim() ? 'Custom thumbnail set' : 'Uses default image if left empty'}
@@ -58,7 +58,7 @@ export function ThumbnailField({
       </div>
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <div className="relative aspect-video w-44 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-100 dark:border-slate-700 dark:bg-slate-900">
+        <div className="relative aspect-video w-full shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-100 sm:w-44 dark:border-slate-700 dark:bg-slate-900">
           <ThumbnailImage src={value} alt={label} kind={kind} />
           {!value?.trim() && (
             <span className="absolute right-1.5 bottom-1.5 inline-flex items-center gap-1 rounded bg-slate-900/75 px-1.5 py-0.5 text-[10px] font-medium text-white">
@@ -67,7 +67,7 @@ export function ThumbnailField({
           )}
         </div>
 
-        <div className="flex-1 space-y-2">
+        <div className="min-w-0 flex-1 space-y-2">
           <Input
             placeholder="Paste image URL or upload an image file..."
             value={value ?? ''}

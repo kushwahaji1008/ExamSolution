@@ -182,7 +182,9 @@ export function ProtectedPdfCanvasViewer({
   const [zoomMode, setZoomMode] = useState<ZoomMode>('fit-width');
   const [rotation, setRotation] = useState(0);
   const [viewMode, setViewMode] = useState<'continuous' | 'single'>('continuous');
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(
+    typeof window !== 'undefined' ? window.innerWidth >= 768 : true,
+  );
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -334,8 +336,8 @@ export function ProtectedPdfCanvasViewer({
     const isQuarterTurn = rotation === 90 || rotation === 270;
     const naturalW = isQuarterTurn ? baseSize.height : baseSize.width;
     const naturalH = isQuarterTurn ? baseSize.width : baseSize.height;
-    const availW = Math.max(260, containerSize.width - 48);
-    const availH = Math.max(260, containerSize.height - 40);
+    const availW = Math.max(220, containerSize.width - 24);
+    const availH = Math.max(240, containerSize.height - 32);
     if (zoomMode === 'fit-width') {
       return Math.max(0.5, Math.min(2.5, Number((availW / naturalW).toFixed(2))));
     }
@@ -659,16 +661,21 @@ export function ProtectedPdfCanvasViewer({
       )}
 
       {/* Split Workspace: Collapsible Thumbnails + Page Viewport */}
-      <div className={`flex ${isFullscreen ? 'flex-1' : 'h-[74vh]'} overflow-hidden`}>
+      <div className={`relative flex ${isFullscreen ? 'flex-1' : 'h-[65dvh] sm:h-[74vh]'} overflow-hidden`}>
         {sidebarOpen && (
-          <div className="w-36 shrink-0 space-y-2.5 overflow-y-auto border-r border-slate-200 bg-slate-50 p-2.5 sm:w-44 dark:border-slate-800 dark:bg-slate-900/90">
+          <div className="absolute inset-y-0 left-0 z-20 w-40 shrink-0 space-y-2.5 overflow-y-auto border-r border-slate-200 bg-slate-50 p-2.5 shadow-lg md:static md:w-44 md:shadow-none dark:border-slate-800 dark:bg-slate-900">
             {pageNumbers.map((pNum) => {
               const active = pNum === pageNumber;
               return (
                 <button
                   key={pNum}
                   type="button"
-                  onClick={() => jumpToPage(pNum)}
+                  onClick={() => {
+                    jumpToPage(pNum);
+                    if (typeof window !== 'undefined' && window.innerWidth < 768) {
+                      setSidebarOpen(false);
+                    }
+                  }}
                   className={
                     active
                       ? 'flex w-full cursor-pointer flex-col items-center gap-1 rounded-lg border-2 border-indigo-600 bg-indigo-50/70 p-1.5 dark:border-indigo-500 dark:bg-indigo-950/40'
@@ -701,7 +708,7 @@ export function ProtectedPdfCanvasViewer({
         <div
           ref={scrollContainerRef}
           onScroll={handleScrollSync}
-          className="relative flex-1 overflow-auto bg-slate-200/85 p-4 sm:p-6 dark:bg-slate-950"
+          className="relative flex-1 overflow-auto bg-slate-200/85 p-2 sm:p-6 dark:bg-slate-950"
         >
           <div className="flex flex-col items-center gap-5">
             {viewMode === 'continuous' ? (
@@ -805,7 +812,7 @@ export function ProtectedMediaViewerModal({ access, onClose }: ProtectedMediaVie
       description="Viewing securely inside ExamSolution Platform — external opening and downloading are disabled."
       size={pdfMode ? 'full' : 'xl'}
       footer={
-        <div className="flex w-full items-center justify-between gap-3">
+        <div className="flex w-full flex-wrap items-center justify-between gap-2.5">
           <Badge variant="info">
             <ShieldCheck className="h-3.5 w-3.5" />
             Platform-Only Protected Stream

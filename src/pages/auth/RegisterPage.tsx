@@ -108,7 +108,7 @@ export function RegisterPage() {
           <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
             Account Role
           </label>
-          <div className="grid grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
             {[
               { role: UserRole.Student as const, label: 'Student', desc: 'Instant access after OTP' },
               { role: UserRole.Teacher as const, label: 'Teacher', desc: 'Requires Admin approval' },

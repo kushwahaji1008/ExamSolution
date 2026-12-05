@@ -176,7 +176,7 @@ export function CoursesPage() {
           }
         />
 
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 md:w-auto">
+        <div className={`grid grid-cols-1 gap-2.5 md:w-auto ${staff ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
           <Input
             placeholder="Search by course name or ID (CRS-...)..."
             value={search}
@@ -268,13 +268,13 @@ export function CoursesPage() {
                       </h2>
                     </Link>
 
-                    <p className="mt-1.5 hidden text-sm text-slate-600 sm:line-clamp-3 dark:text-slate-400">
+                    <p className="mt-1.5 line-clamp-2 text-sm text-slate-600 sm:line-clamp-3 dark:text-slate-400">
                       {course.description || 'No description provided.'}
                     </p>
                   </div>
 
                   <div className="mt-5 border-t border-slate-100 pt-4 dark:border-slate-800">
-                    <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
                       <span>{levelLabels[course.level] ?? 'Beginner'}</span>
                       <span>
                         {course.sections.length} sections · {totalItems} items
@@ -285,7 +285,7 @@ export function CoursesPage() {
                       </span>
                     </div>
 
-                    <div className="mt-3 flex items-center justify-between gap-2">
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                       <span className="text-sm font-bold text-slate-900 dark:text-white">
                         {formatCoins(course.coursePrice)}
                       </span>

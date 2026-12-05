@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ArrowRight, KeyRound, Lock, Mail } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff, KeyRound, Lock, Mail } from 'lucide-react';
 import { authApi } from '@/api/auth.api';
 import { useToast } from '@/context/ToastContext';
 import { extractApiError } from '@/lib/utils';
@@ -22,6 +22,7 @@ export function ForgotPasswordPage() {
   const [step, setStep] = useState<'request' | 'reset'>('request');
   const [targetEmail, setTargetEmail] = useState('');
   const [serverError, setServerError] = useState<string | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
 
   const requestForm = useForm<ForgotPasswordFormValues>({
     resolver: zodResolver(forgotPasswordSchema),
@@ -114,15 +115,25 @@ export function ForgotPasswordPage() {
           />
           <Input
             label="New Password"
-            type="password"
+            type={showPassword ? 'text' : 'password'}
             placeholder="Minimum 6 characters"
             leftIcon={<Lock className="h-4 w-4" />}
+            rightElement={
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                className="cursor-pointer rounded-md p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+              >
+                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            }
             error={resetForm.formState.errors.newPassword?.message}
             {...resetForm.register('newPassword')}
           />
           <Input
             label="Confirm New Password"
-            type="password"
+            type={showPassword ? 'text' : 'password'}
             placeholder="Re-enter password"
             leftIcon={<Lock className="h-4 w-4" />}
             error={resetForm.formState.errors.confirmPassword?.message}

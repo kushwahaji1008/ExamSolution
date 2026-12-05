@@ -100,8 +100,8 @@ export function SeriesMaterialsTab({ seriesId, canManage, hasAccess }: { seriesI
           <p className="py-6 text-center text-xs text-slate-500">No study materials uploaded for this series yet.</p>
         ) : (
           materials.map((m) => (
-            <div key={m.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
-              <div className="flex items-center gap-2.5 min-w-0">
+            <div key={m.id} className="flex flex-wrap items-center justify-between gap-2.5 py-2.5 text-sm sm:flex-nowrap sm:gap-3">
+              <div className="flex items-center gap-2.5 min-w-0 flex-1">
                 {m.type === 'Video' ? (
                   <PlayCircle className="h-4 w-4 shrink-0 text-indigo-500" />
                 ) : (
@@ -123,7 +123,12 @@ export function SeriesMaterialsTab({ seriesId, canManage, hasAccess }: { seriesI
                   <Badge variant="neutral">Locked</Badge>
                 )}
                 {canManage && (
-                  <button type="button" onClick={() => deleteMutation.mutate(m.id)} className="text-rose-500 hover:text-rose-700">
+                  <button
+                    type="button"
+                    aria-label={`Delete ${m.title}`}
+                    onClick={() => deleteMutation.mutate(m.id)}
+                    className="cursor-pointer rounded-lg p-1.5 text-rose-500 hover:bg-rose-50 hover:text-rose-700 dark:hover:bg-rose-950/40"
+                  >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
                 )}
@@ -225,7 +230,7 @@ export function SeriesPracticeTab({ seriesId }: { seriesId: string }) {
       <CardHeader title="Series Topic Practice Tests" description="Generate instant practice quizzes from the verified Question Bank" />
       <CardBody className="space-y-4">
         {!activeSession ? (
-          <div className="flex flex-wrap items-end gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:items-end">
             <Select
               label="Subject (Optional)"
               value={subjectId}
@@ -246,7 +251,7 @@ export function SeriesPracticeTab({ seriesId }: { seriesId: string }) {
               value={questionCount}
               onChange={(e) => setQuestionCount(Number(e.target.value) || 5)}
             />
-            <Button size="sm" isLoading={startMutation.isPending} onClick={() => startMutation.mutate()} leftIcon={<Sparkles className="h-4 w-4" />}>
+            <Button size="md" className="w-full sm:w-auto" isLoading={startMutation.isPending} onClick={() => startMutation.mutate()} leftIcon={<Sparkles className="h-4 w-4" />}>
               Generate Practice Quiz
             </Button>
           </div>

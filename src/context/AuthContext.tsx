@@ -92,7 +92,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = useCallback(
     async (credentials: LoginRequest, rememberMe = true): Promise<LoginResponse> => {
       const response = await authApi.login(credentials);
-      completeAuthSession(response, rememberMe);
+      if (!response.requiresMfa && response.token) {
+        completeAuthSession(response, rememberMe);
+      }
       return response;
     },
     [completeAuthSession],

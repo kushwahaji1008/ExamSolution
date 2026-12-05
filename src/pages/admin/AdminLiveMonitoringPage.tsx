@@ -68,7 +68,7 @@ export function AdminLiveMonitoringPage() {
       />
 
       {liveQuery.isLoading ? (
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Skeleton className="h-24" />
           <Skeleton className="h-24" />
           <Skeleton className="h-24" />
@@ -76,10 +76,10 @@ export function AdminLiveMonitoringPage() {
         </div>
       ) : data ? (
         <>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <Card>
-              <CardBody className="flex items-center justify-between py-3">
-                <div>
+              <CardBody className="flex items-center justify-between gap-3 py-3.5">
+                <div className="min-w-0">
                   <p className="text-xs text-slate-500">Students Online / Total</p>
                   <p className="text-xl font-bold text-emerald-600 dark:text-emerald-400">
                     {data.overview.activeStudentsNow}{' '}
@@ -87,12 +87,12 @@ export function AdminLiveMonitoringPage() {
                   </p>
                   <p className="text-[11px] text-slate-500">Studying: {data.overview.studentsCurrentlyStudying}</p>
                 </div>
-                <Users className="h-6 w-6 text-emerald-500" />
+                <Users className="h-6 w-6 shrink-0 text-emerald-500" />
               </CardBody>
             </Card>
             <Card>
-              <CardBody className="flex items-center justify-between py-3">
-                <div>
+              <CardBody className="flex items-center justify-between gap-3 py-3.5">
+                <div className="min-w-0">
                   <p className="text-xs text-slate-500">Teachers Online / Scoped</p>
                   <p className="text-xl font-bold text-indigo-600 dark:text-indigo-400">
                     {data.overview.activeTeachersNow}{' '}
@@ -100,29 +100,29 @@ export function AdminLiveMonitoringPage() {
                   </p>
                   <p className="text-[11px] text-slate-500">Admins Online: {data.overview.activeAdminsNow}</p>
                 </div>
-                <Activity className="h-6 w-6 text-indigo-500" />
+                <Activity className="h-6 w-6 shrink-0 text-indigo-500" />
               </CardBody>
             </Card>
             <Card>
-              <CardBody className="flex items-center justify-between py-3">
-                <div>
+              <CardBody className="flex items-center justify-between gap-3 py-3.5">
+                <div className="min-w-0">
                   <p className="text-xs text-slate-500">Attempting Exams Now</p>
                   <p className="text-xl font-bold text-amber-600 dark:text-amber-400">{data.overview.studentsCurrentlyAttemptingExams}</p>
                   <p className="text-[11px] text-slate-500">Total Online Users: {data.overview.totalOnlineNow}</p>
                 </div>
-                <Eye className="h-6 w-6 text-amber-500" />
+                <Eye className="h-6 w-6 shrink-0 text-amber-500" />
               </CardBody>
             </Card>
             <Card>
-              <CardBody className="flex items-center justify-between py-3">
-                <div>
+              <CardBody className="flex items-center justify-between gap-3 py-3.5">
+                <div className="min-w-0">
                   <p className="text-xs text-slate-500">DAU / WAU / MAU</p>
                   <p className="text-lg font-bold text-slate-900 dark:text-white">
                     {data.overview.dau} / {data.overview.wau} / {data.overview.mau}
                   </p>
                   <p className="text-[11px] text-slate-500">{data.overview.totalEnrollments} active enrollments</p>
                 </div>
-                <Layers className="h-6 w-6 text-violet-500" />
+                <Layers className="h-6 w-6 shrink-0 text-violet-500" />
               </CardBody>
             </Card>
           </div>
@@ -131,23 +131,27 @@ export function AdminLiveMonitoringPage() {
             <CardHeader
               title={`Active Users Online Now (${data.liveUsers.length})`}
               action={
-                <div className="flex flex-wrap gap-2">
-                  <Select
-                    value={courseFilter}
-                    onChange={(e) => setCourseFilter(e.target.value)}
-                    options={[
-                      { label: 'All Scoped Courses', value: '' },
-                      ...(coursesQuery.data ?? []).map((c) => ({ label: c.title, value: c.courseId })),
-                    ]}
-                  />
-                  <Select
-                    value={seriesFilter}
-                    onChange={(e) => setSeriesFilter(e.target.value)}
-                    options={[
-                      { label: 'All Scoped Series', value: '' },
-                      ...(seriesQuery.data ?? []).map((s) => ({ label: s.title, value: s.seriesId })),
-                    ]}
-                  />
+                <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap">
+                  <div className="w-full sm:w-52">
+                    <Select
+                      value={courseFilter}
+                      onChange={(e) => setCourseFilter(e.target.value)}
+                      options={[
+                        { label: 'All Scoped Courses', value: '' },
+                        ...(coursesQuery.data ?? []).map((c) => ({ label: c.title, value: c.courseId })),
+                      ]}
+                    />
+                  </div>
+                  <div className="w-full sm:w-52">
+                    <Select
+                      value={seriesFilter}
+                      onChange={(e) => setSeriesFilter(e.target.value)}
+                      options={[
+                        { label: 'All Scoped Series', value: '' },
+                        ...(seriesQuery.data ?? []).map((s) => ({ label: s.title, value: s.seriesId })),
+                      ]}
+                    />
+                  </div>
                 </div>
               }
             />
@@ -160,7 +164,7 @@ export function AdminLiveMonitoringPage() {
                 />
               ) : (
                 data.liveUsers.map((u) => (
-                  <div key={u.userId} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+                  <div key={u.userId} className="flex flex-col gap-2 py-3 text-sm sm:flex-row sm:items-center sm:justify-between">
                     <div className="flex items-center gap-2.5 min-w-0">
                       <Avatar name={u.fullName} src={u.profilePicture} size="sm" />
                       <div className="min-w-0">

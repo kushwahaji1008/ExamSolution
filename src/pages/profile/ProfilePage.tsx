@@ -189,12 +189,12 @@ export function ProfilePage() {
               >
                 <div className="flex flex-wrap items-center gap-4">
                   <Avatar name={user?.fullName ?? 'User'} src={user?.profilePicture} size="lg" />
-                  <div>
-                    <p className="text-sm font-bold">{user?.fullName}</p>
-                    <p className="text-xs text-slate-500">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-bold">{user?.fullName}</p>
+                    <p className="break-all text-xs text-slate-500">
                       ID: {user?.userId} · {user?.email}
                     </p>
-                    <label className="mt-2 inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800">
+                    <label className="mt-2 inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800">
                       <Upload className="h-3.5 w-3.5" />
                       {uploadingAvatar ? 'Uploading...' : 'Upload Avatar'}
                       <input type="file" accept=".jpg,.jpeg,.png,.webp,.gif,image/*" onChange={handleAvatarUpload} className="sr-only" />
@@ -224,19 +224,19 @@ export function ProfilePage() {
           <Card className="h-fit">
             <CardHeader title="Account Status" />
             <CardBody className="space-y-3 text-sm">
-              <div className="flex justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-slate-500">Email Verified</span>
                 <Badge variant={securityQuery.data?.emailVerified ? 'success' : 'warning'}>
                   {securityQuery.data?.emailVerified ? 'Verified' : 'Pending'}
                 </Badge>
               </div>
-              <div className="flex justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-slate-500">MFA Status</span>
                 <Badge variant={securityQuery.data?.mfaEnabled ? 'success' : 'neutral'}>
                   {securityQuery.data?.mfaEnabled ? 'Enabled' : 'Disabled'}
                 </Badge>
               </div>
-              <div className="flex justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-slate-500">Last Login</span>
                 <span>{formatDate(securityQuery.data?.lastLoginAt, true)}</span>
               </div>
@@ -354,7 +354,7 @@ export function ProfilePage() {
                   <div className="space-y-3 rounded-xl border border-slate-200 p-4 dark:border-slate-700">
                     <p className="text-xs font-semibold">Secret Key: <code className="font-mono">{mfaSetup.secret}</code></p>
                     <p className="break-all text-xs text-slate-500">URI: {mfaSetup.qrCodeUrl}</p>
-                    <div className="flex max-w-sm gap-2">
+                    <div className="flex max-w-sm flex-col gap-2 sm:flex-row">
                       <Input
                         placeholder="Enter 6-digit code"
                         value={mfaCode}
@@ -414,7 +414,7 @@ export function ProfilePage() {
                   </div>
                 )}
 
-                <div className="flex max-w-sm gap-2 pt-2">
+                <div className="flex max-w-sm flex-col gap-2 pt-2 sm:flex-row">
                   <Input
                     placeholder="Verification code to disable MFA"
                     value={mfaCode}
@@ -468,10 +468,10 @@ export function ProfilePage() {
               {(sessionsQuery.data?.sessions ?? []).map((s) => (
                 <div
                   key={s.id}
-                  className="flex items-center justify-between rounded-xl border border-slate-200 p-3 text-xs dark:border-slate-800"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 p-3 text-xs dark:border-slate-800"
                 >
-                  <div>
-                    <p className="font-semibold">{s.device || 'Web Browser Session'}</p>
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold">{s.device || 'Web Browser Session'}</p>
                     <p className="text-slate-500">
                       IP: {s.ip || 'Unknown'} · Expires {formatDate(s.expiry)}
                     </p>
@@ -498,10 +498,10 @@ export function ProfilePage() {
               {(devicesQuery.data?.devices ?? []).map((d) => (
                 <div
                   key={d.deviceId}
-                  className="flex items-center justify-between rounded-xl border border-slate-200 p-3 text-xs dark:border-slate-800"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 p-3 text-xs dark:border-slate-800"
                 >
-                  <div>
-                    <p className="font-semibold">{d.name}</p>
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold">{d.name}</p>
                     <p className="text-slate-500">Active {formatDate(d.lastActive, true)}</p>
                   </div>
                   <Button

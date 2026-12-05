@@ -565,6 +565,55 @@ export function QuestionBankPage() {
             data={filteredQuestions}
             columns={columns}
             rowKey={(q) => q.id}
+            renderMobileCard={(q) => {
+              const catName = categoryNameMap.get(q.categoryId ?? '');
+              const subName = subjectMap.get(q.subjectId ?? '')?.name;
+              const topName = topicMap.get(q.topicId ?? '')?.name;
+              const hierarchy = [catName, subName, topName].filter(Boolean).join(' · ') || 'Uncategorized';
+              const hasPracticeKey =
+                Boolean(q.correctAnswer?.trim()) || (q.correctOptions?.length ?? 0) > 0;
+              return (
+                <div className="space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Badge variant="neutral">{typeLabels[q.type]}</Badge>
+                      <Badge variant={q.status === QuestionStatus.Published ? 'success' : 'warning'}>
+                        {QuestionStatus[q.status]}
+                      </Badge>
+                      {hasPracticeKey && (
+                        <Badge variant="info">
+                          <CheckCircle2 className="h-3 w-3" /> Key
+                        </Badge>
+                      )}
+                    </div>
+                    <span className="text-[11px] font-medium text-slate-500">{q.difficultyId || 'Standard'}</span>
+                  </div>
+                  <p className="line-clamp-2 text-sm font-medium text-slate-900 dark:text-white">{q.questionText}</p>
+                  <p className="text-xs text-slate-500">{hierarchy}</p>
+                  <div className="flex flex-wrap items-center justify-end gap-1.5 border-t border-slate-100 pt-2 dark:border-slate-800">
+                    <Button
+                      size="xs"
+                      variant="outline"
+                      onClick={() =>
+                        publishMutation.mutate({
+                          id: q.id,
+                          publish: q.status !== QuestionStatus.Published,
+                        })
+                      }
+                      leftIcon={<Globe className="h-3.5 w-3.5" />}
+                    >
+                      {q.status === QuestionStatus.Published ? 'Unpublish' : 'Publish'}
+                    </Button>
+                    <Button size="xs" variant="ghost" aria-label="Edit question" onClick={() => openEditModal(q)}>
+                      <Edit3 className="h-3.5 w-3.5" />
+                    </Button>
+                    <Button size="xs" variant="ghost" aria-label="Delete question" onClick={() => setDeleteTarget(q)}>
+                      <Trash2 className="h-3.5 w-3.5 text-rose-500" />
+                    </Button>
+                  </div>
+                </div>
+              );
+            }}
             emptyState={
               <div className="p-6">
                 <EmptyState
@@ -710,8 +759,8 @@ export function QuestionBankPage() {
 
           {needsOptions ? (
             <div className="space-y-2 rounded-xl border border-slate-200 p-4 dark:border-slate-700">
-              <div className="flex items-center justify-between">
-                <div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="min-w-0">
                   <p className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
                     Answer Choices &amp; Practice Key
                   </p>
@@ -723,6 +772,7 @@ export function QuestionBankPage() {
                   type="button"
                   size="xs"
                   variant="outline"
+                  className="shrink-0"
                   onClick={() => setOptions((prev) => [...prev, { id: crypto.randomUUID(), text: '' }])}
                   leftIcon={<Plus className="h-3 w-3" />}
                 >
@@ -758,11 +808,12 @@ export function QuestionBankPage() {
                   {options.length > 2 && (
                     <button
                       type="button"
+                      aria-label={`Remove option ${idx + 1}`}
                       onClick={() => {
                         setOptions((prev) => prev.filter((o) => o.id !== opt.id));
                         setCorrectOptions((prev) => prev.filter((id) => id !== opt.id));
                       }}
-                      className="cursor-pointer p-1.5 text-slate-400 hover:text-rose-600"
+                      className="shrink-0 cursor-pointer p-1.5 text-slate-400 hover:text-rose-600"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>

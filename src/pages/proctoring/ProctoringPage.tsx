@@ -161,7 +161,7 @@ export function ProctoringPage() {
         title="Proctoring Command Center"
         description={`Monitor active and historical proctored exam sessions · Hub status: ${hubStatus}`}
         actions={
-          <div className="w-64">
+          <div className="w-full sm:w-64">
             <Select
               value={activeExamId}
               onChange={(e) => setSelectedExamId(e.target.value)}
@@ -198,7 +198,7 @@ export function ProctoringPage() {
                   className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-4 dark:border-slate-800"
                 >
                   <div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span className="font-mono text-sm font-bold text-slate-900 dark:text-white">
                         Student {s.studentId}
                       </span>
@@ -310,7 +310,7 @@ export function ProctoringPage() {
               ) : (
                 <div className="max-h-48 space-y-2 overflow-y-auto">
                   {selectedSession.violations.map((v) => (
-                    <div key={v.id} className="flex items-center justify-between rounded-xl border border-slate-100 p-2.5 text-xs dark:border-slate-800">
+                    <div key={v.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 p-2.5 text-xs dark:border-slate-800">
                       <div>
                         <span className="font-semibold">{ViolationType[v.type]}:</span>{' '}
                         <span className="text-slate-600 dark:text-slate-300">{v.description}</span>
