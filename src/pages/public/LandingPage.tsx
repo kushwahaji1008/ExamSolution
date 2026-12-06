@@ -72,7 +72,7 @@ export function LandingPage() {
             {
               '@type': 'EducationalOrganization',
               name: 'ExamSolution',
-              url: typeof window !== 'undefined' ? window.location.origin : 'https://examsolution.com',
+              url: typeof window !== 'undefined' ? window.location.origin : 'https://exam.rnsoft.in',
               description:
                 'Unified learning management, structured course catalog, curated exam series, and proctored examination platform.',
             },
